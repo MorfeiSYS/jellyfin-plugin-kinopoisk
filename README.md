@@ -65,6 +65,8 @@ pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
 
 На Linux/WSL: `scripts/build-release.sh -UpdateManifest`.
 
+После сборки в релиз на GitHub нужно загружать **те же** файлы из `dist/kinopoisk/`, что использовались при `-UpdateManifest` — иначе Jellyfin откажется ставить плагин из‑за несовпадения `checksum` (MD5).
+
 ## Поддержать автора
 
 - [CloudTips](https://pay.cloudtips.ru/p/0141a1b4)
