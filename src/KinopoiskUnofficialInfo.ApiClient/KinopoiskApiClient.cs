@@ -10,33 +10,23 @@ namespace KinopoiskUnofficialInfo.ApiClient
 {
     public class KinopoiskApiClient : IKinopoiskApiClient
     {
-        private readonly string _apiToken;
         private readonly ILogger<KinopoiskApiClient> _logger;
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly Client _apiClient;
+        private readonly IKinopoiskHttpClientFactory _httpClientFactory;
 
-        public KinopoiskApiClient(string apiToken, ILogger<KinopoiskApiClient> logger, IHttpClientFactory httpClientFactory)
+        public KinopoiskApiClient(ILogger<KinopoiskApiClient> logger, IKinopoiskHttpClientFactory httpClientFactory)
         {
-            if (string.IsNullOrEmpty(apiToken))
-            {
-                throw new System.ArgumentException($"'{nameof(apiToken)}' cannot be null or empty.", nameof(apiToken));
-            }
-
-            _apiToken = apiToken;
-            _logger = logger ?? throw new System.ArgumentNullException(nameof(logger));
-            _httpClientFactory = httpClientFactory ?? throw new System.ArgumentNullException(nameof(httpClientFactory));
-
-            var httpClient = _httpClientFactory.CreateClient();
-            httpClient.DefaultRequestHeaders.Add("X-API-KEY", _apiToken);
-            _apiClient = new Client(httpClient);
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
         }
 
-        private async Task<T> Invoke<T>(Func<CancellationToken, Task<T>> method, CancellationToken? ct, [CallerMemberName] string memberName = "")
+        private async Task<T> Invoke<T>(Func<Client, CancellationToken, Task<T>> method, CancellationToken? ct, [CallerMemberName] string memberName = "")
         {
             try
             {
                 _logger.LogDebug($"{memberName} request starting...");
-                var res = await method.Invoke(ct ?? CancellationToken.None);
+                using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                var apiClient = new Client(httpClient);
+                var res = await method.Invoke(apiClient, ct ?? CancellationToken.None);
                 _logger.LogDebug($"{memberName} request complete successfully");
                 return res;
             }
@@ -48,22 +38,22 @@ namespace KinopoiskUnofficialInfo.ApiClient
         }
 
         public Task<Film> GetSingleFilm(int filmId, CancellationToken? cancellationToken = null)
-            => Invoke((ct) => _apiClient.FilmsAsync(filmId, ct), cancellationToken);
+            => Invoke((client, ct) => client.FilmsAsync(filmId, ct), cancellationToken);
 
         public Task<ICollection<StaffResponse>> GetStaff(int filmId, CancellationToken? cancellationToken = null)
-            => Invoke((ct) => _apiClient.StaffAllAsync(filmId, ct), cancellationToken);
+            => Invoke((client, ct) => client.StaffAllAsync(filmId, ct), cancellationToken);
 
         public Task<FilmSearchResponse> SearchByKeyword(string keyword, int page = 1, CancellationToken? cancellationToken = null)
-            => Invoke((ct) => _apiClient.SearchByKeywordAsync(keyword, null, ct), cancellationToken);
+            => Invoke((client, ct) => client.SearchByKeywordAsync(keyword, null, ct), cancellationToken);
 
         public Task<PersonResponse> GetPerson(int personId, CancellationToken? cancellationToken = null)
-            => Invoke((ct) => _apiClient.StaffAsync(personId, ct), cancellationToken);
+            => Invoke((client, ct) => client.StaffAsync(personId, ct), cancellationToken);
 
         public Task<VideoResponse> GetTrailers(int filmId, CancellationToken? cancellationToken = null)
         {
-            return Invoke(async (ct) => {
+            return Invoke(async (client, ct) => {
                 try {
-                    return await _apiClient.VideosAsync(filmId, ct);
+                    return await client.VideosAsync(filmId, ct);
                 } catch (ApiException e)
                 {
                     if (e.StatusCode == 404)

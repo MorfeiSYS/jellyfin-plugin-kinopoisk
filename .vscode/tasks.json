@@ -83,21 +83,23 @@
             "problemMatcher": "$msCompile"
         },
         {
-            "label": "make-dist-publish",
-            "command": "bash",
+            "label": "build-release",
             "type": "process",
+            "command": "pwsh",
             "args": [
-                "${workspaceFolder:workspace}/publish.sh"
+                "-NoProfile",
+                "-File",
+                "${workspaceFolder:workspace}/scripts/Build-PluginRelease.ps1",
+                "-UpdateManifest"
             ],
             "options": {
                 "cwd": "${workspaceFolder:workspace}/"
             },
-            "group": "none",
+            "group": "build",
             "presentation": {
                 "reveal": "always"
             },
-            "problemMatcher": "$msCompile",
-            "dependsOn": ["make-dist"]
+            "problemMatcher": "$msCompile"
         }
     ]
 }

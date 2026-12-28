@@ -4,7 +4,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
@@ -27,7 +26,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
         public async Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken)
         {
-            return await _httpClientFactory.CreateClient(NamedClient.Default).GetAsync(url, cancellationToken);
+            return await _httpClientFactory.CreateClient(Constants.HttpClientMetadata).GetAsync(url, cancellationToken);
         }
 
         public abstract Task<IEnumerable<RemoteImageInfo>> GetImages(BaseItem item, CancellationToken cancellationToken);
@@ -36,7 +35,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
         protected async Task<IEnumerable<RemoteImageInfo>> FilterEmptyImages(IEnumerable<RemoteImageInfo> images)
         {
-            using var httpClient = new HttpClient(new HttpClientHandler() { AllowAutoRedirect = false }, true);
+            using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
             var res = await Task.WhenAll(images.Select(async i => {
                 var sanitizedUrl = await sanitizer.SanitizeRemoteImageUrl(i.Url);

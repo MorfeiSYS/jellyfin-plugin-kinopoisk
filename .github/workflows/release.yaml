@@ -2,11 +2,19 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version (optional; default from CHANGELOG.md)
+        required: false
+      target_abi:
+        description: Jellyfin targetAbi
+        required: false
+        default: '10.10.0'
 
 env:
   DIST_ARCHIVES_PATH: dist/kinopoisk
   MANIFEST_FILE: dist/manifest.json
-  TARGET_ABI: 10.10.0
+  TARGET_ABI: ${{ github.event.inputs.target_abi || '10.10.0' }}
 
 jobs:
   build:
@@ -16,10 +24,12 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v6
 
-    - name: Setup .NET 9.0
+    - name: Setup .NET
       uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: 9.0.x
+        dotnet-version: |
+          9.0.x
+          10.0.x
 
     - name: Determine version
       id: version
@@ -91,18 +101,16 @@ jobs:
         echo "$CHANGELOG" >> $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
 
-    - name: Build project
-      run: dotnet build --configuration Release --property:Version=${VERSION} ./src
-
-    - name: Package release archive
+    - name: Build plugin package and update manifest
       run: |
-        RELEASE_FILENAME=jellyfin-plugin-kinopoisk_${VERSION}.zip
-        RELEASE_FILE=${DIST_ARCHIVES_PATH}/${RELEASE_FILENAME}
-        zip --junk-paths $RELEASE_FILE \
-          ./src/Jellyfin.Plugin.Kinopoisk/bin/Release/net9.0/Jellyfin.Plugin.Kinopoisk.dll \
-          ./src/KinopoiskUnofficialInfo.ApiClient/bin/Release/net9.0/KinopoiskUnofficialInfo.ApiClient.dll
-        echo "RELEASE_FILENAME=$RELEASE_FILENAME" >> $GITHUB_ENV
-        echo "RELEASE_FILE=$RELEASE_FILE" >> $GITHUB_ENV
+        pwsh -NoProfile -File scripts/Build-PluginRelease.ps1 \
+          -NoPause \
+          -Version "${VERSION}" \
+          -TargetAbi "${{ env.TARGET_ABI }}" \
+          -UpdateManifest \
+          -Repository "${{ github.repository }}"
+        echo "RELEASE_FILENAME=jellyfin-plugin-kinopoisk_${VERSION}.zip" >> $GITHUB_ENV
+        echo "RELEASE_FILE_JF12=${DIST_ARCHIVES_PATH}/jellyfin-plugin-kinopoisk_${VERSION}-jf12.zip" >> $GITHUB_ENV
 
     - name: Create Release
       id: create_release
@@ -111,42 +119,8 @@ jobs:
         tag_name: v${{ env.VERSION }}
         body: ${{ steps.changelog.outputs.changelog }}
         files: |
-          ${{ env.RELEASE_FILE }}
-
-    - name: Hashsum calculation
-      id: hashsum
-      run: |
-        HASH=$(md5sum "${DIST_ARCHIVES_PATH}/jellyfin-plugin-kinopoisk_${VERSION}.zip" | cut -d' ' -f1)
-        echo "HASH=$HASH" >> $GITHUB_ENV
-        echo "hash=$HASH" >> $GITHUB_OUTPUT
-
-    - name: Update manifest
-      id: update_manifest
-      run: |
-        CHANGELOG_JSON=$(echo -n "${{ steps.changelog.outputs.changelog }}" | jq -Rs .)
-        # SOURCE_URL="${{ fromJSON(steps.create_release.outputs.assets)[0].browser_download_url }}" # Не работает, отдаёт временный урл
-        SOURCE_URL="${{ github.server_url }}/${{ github.repository }}/releases/download/v${{ env.VERSION }}/${{ env.RELEASE_FILENAME }}"
-
-        jq --arg VERSION "${{ env.VERSION }}" \
-           --arg HASH "${{ env.HASH }}" \
-           --argjson CHANGELOG "$CHANGELOG_JSON" \
-           --arg TARGET_ABI "${{ env.TARGET_ABI }}" \
-           --arg TIMESTAMP "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
-           --arg SOURCE_URL "$SOURCE_URL" \
-           '.[0].versions = [
-             {
-               "version": $VERSION,
-               "checksum": $HASH,
-               "changelog": $CHANGELOG,
-               "targetAbi": $TARGET_ABI,
-               "sourceUrl": $SOURCE_URL,
-               "timestamp": $TIMESTAMP
-             }
-           ] + .[0].versions' \
-           "${MANIFEST_FILE}" > "${MANIFEST_FILE}.tmp"
-
-        mv "${MANIFEST_FILE}.tmp" "${MANIFEST_FILE}"
-
+          ${{ env.DIST_ARCHIVES_PATH }}/jellyfin-plugin-kinopoisk_${{ env.VERSION }}.zip
+          ${{ env.RELEASE_FILE_JF12 }}
 
     - name: Commit and push changes
       run: |

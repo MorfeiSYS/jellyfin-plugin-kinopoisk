@@ -16,10 +16,25 @@
                             <a href="https://kinopoiskapiunofficial.tech">https://kinopoiskapiunofficial.tech</a>
                         </div>
                     </div>
+                    <div class="inputContainer">
+                        <label class="inputeLabel inputLabelUnfocused" for="ProxyUrl">Proxy URL</label>
+                        <input id="ProxyUrl" name="ProxyUrl" type="text" is="emby-input" />
+                        <div class="fieldDescription">HTTP(S)-прокси для запросов к API и постерам, например http://127.0.0.1:8080. Оставьте пустым, если не используется.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ColorizeAgeRating" name="ColorizeAgeRating" type="checkbox" is="emby-checkbox" />
+                            <span>Цветная подсветка возрастного рейтинга (web)</span>
+                        </label>
+                        <div class="fieldDescription">0–6 — зелёный, 7–16 — жёлтый, 17+ — красный. В TV/мобильных клиентах отключите, если видите HTML.</div>
+                    </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                             <span>Save</span>
                         </button>
+                    </div>
+                    <div class="fieldDescription" style="margin-top: 1.5em;">
+                        <a href="https://pay.cloudtips.ru/p/0141a1b4" target="_blank" rel="noopener">Поддержать разработку (донат)</a>
                     </div>
                 </form>
             </div>
@@ -33,6 +48,8 @@
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(KinopoiskPluginConfig.pluginUniqueId).then(function (config) {
                     $('#ApiToken').val(config.ApiToken).change();
+                    $('#ProxyUrl').val(config.ProxyUrl || '').change();
+                    $('#ColorizeAgeRating').prop('checked', config.ColorizeAgeRating !== false).change();
                     Dashboard.hideLoadingMsg();
                 });
             });
@@ -41,6 +58,8 @@
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(KinopoiskPluginConfig.pluginUniqueId).then(function (config) {
                     config.ApiToken = $('#ApiToken').val();
+                    config.ProxyUrl = $('#ProxyUrl').val();
+                    config.ColorizeAgeRating = $('#ColorizeAgeRating').prop('checked');
                     ApiClient.updatePluginConfiguration(KinopoiskPluginConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
                     });

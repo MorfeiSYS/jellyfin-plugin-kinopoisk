@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,11 +19,6 @@ namespace KinopoiskUnofficialInfo.ApiClient
             _innerClient = innerClient ?? throw new ArgumentNullException(nameof(innerClient));
             _cache = cache ?? throw new ArgumentNullException(nameof(cache));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
-
-        public CachedKinopoiskApiClient(string apiToken, ILogger<KinopoiskApiClient> innerLogger, IHttpClientFactory httpClientFactory, IMemoryCache cache, ILogger<CachedKinopoiskApiClient> logger)
-            : this(new KinopoiskApiClient(apiToken, innerLogger, httpClientFactory), cache, logger)
-        {
         }
 
         public Task<PersonResponse> GetPerson(int personId, CancellationToken? cancellationToken = null)

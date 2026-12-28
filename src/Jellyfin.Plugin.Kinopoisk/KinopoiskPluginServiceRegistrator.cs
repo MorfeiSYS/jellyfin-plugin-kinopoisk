@@ -1,4 +1,3 @@
-using System.Net.Http;
 using Jellyfin.Plugin.Kinopoisk.ProviderIdResolvers;
 using KinopoiskUnofficialInfo.ApiClient;
 using MediaBrowser.Controller;
@@ -18,11 +17,19 @@ namespace Jellyfin.Plugin.Kinopoisk
     {
         public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
         {
-            serviceCollection.AddSingleton((sp) => new KinopoiskApiClient(
-                Plugin.Instance.Configuration.ApiToken,
-                sp.GetRequiredService<ILogger<KinopoiskApiClient>>(),
-                sp.GetRequiredService<IHttpClientFactory>()
-            ));
+            serviceCollection.AddSingleton<IKinopoiskHttpClientFactory, KinopoiskPluginHttpClientFactory>();
+
+            serviceCollection.AddHttpClient(Constants.HttpClientMetadata)
+                .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(
+                    Plugin.Instance?.Configuration?.ProxyUrl,
+                    allowAutoRedirect: true));
+
+            serviceCollection.AddHttpClient(Constants.HttpClientImageProbe)
+                .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(
+                    Plugin.Instance?.Configuration?.ProxyUrl,
+                    allowAutoRedirect: false));
+
+            serviceCollection.AddSingleton<KinopoiskApiClient>();
             serviceCollection.AddSingleton<IKinopoiskApiClient>((sp) => new CachedKinopoiskApiClient(
                 sp.GetRequiredService<KinopoiskApiClient>(),
                 sp.GetRequiredService<IMemoryCache>(),

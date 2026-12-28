@@ -30,3 +30,32 @@ Fetches metadata from https://www.kinopoisk.ru/. This site is popular in the Rus
 - Трейлеры (только те, что лежат на ютубе - Jellyfin-Web не умеет играть трейлеры, лежащие на самом КиноПоиске)
 
 Плагин будет пытаться найти в имени файла (для фильмов) или имени корневой папки (для сериалов) паттерн вида "kp-12345" или "kp12345", где число - id фильма на сайте КиноПоиск.
+
+Возрастное ограничение с КиноПоиска показывается как `0+`, `6+`, `12+`, `18+` (не `age18+`). В web-клиенте доступна цветная подсветка (0–6 зелёный, 7–16 жёлтый, 17+ красный) — переключатель в параметрах плагина «Цветная подсветка возрастного рейтинга».
+
+## Сборка release и manifest
+
+Версия берётся из верхней секции [CHANGELOG.md](CHANGELOG.md) (или параметр `-Version`).
+
+```powershell
+pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
+```
+
+Создаются два архива для разных версий Jellyfin:
+
+| Файл | Jellyfin | `targetAbi` |
+|------|----------|-------------|
+| `jellyfin-plugin-kinopoisk_<версия>.zip` | 10.10 – 11.x (net9.0) | `10.10.0` |
+| `jellyfin-plugin-kinopoisk_<версия>-jf12.zip` | 12.x, в т.ч. 12.4 (net10.0) | `12.0.0.0` |
+
+При `-UpdateManifest` в `dist/manifest.json` добавляются обе записи.
+
+Параметры: `-Version`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-SourceUrl`, `-Changelog`, `-Configuration`.
+
+В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси.
+
+На Linux/WSL: `scripts/build-release.sh -UpdateManifest`.
+
+## Поддержать автора
+
+- [CloudTips](https://pay.cloudtips.ru/p/0141a1b4)

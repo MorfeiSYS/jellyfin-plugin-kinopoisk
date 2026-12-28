@@ -15,22 +15,28 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         private const string ApiToken = "85d30ae5-d875-4c5f-900d-8e37bb20625e";
         private readonly ILoggerFactory _loggerFactory = NullLoggerFactory.Instance;
         private readonly VCR _vcr;
-        private readonly Mock<IHttpClientFactory> _clientFactoryMock;
+        private readonly Mock<IKinopoiskHttpClientFactory> _httpClientFactoryMock;
+
         public KinopoiskApiClientTests()
         {
             var dirInfo = new System.IO.DirectoryInfo("../../../cassettes"); //3 levels up to get to the root of the test project
             _vcr = new VCR(new FileSystemCassetteStorage(dirInfo));
 
-            _clientFactoryMock = new Mock<IHttpClientFactory>();
-            _clientFactoryMock
-                .Setup(f => f.CreateClient(It.IsAny<string>()))
+            _httpClientFactoryMock = new Mock<IKinopoiskHttpClientFactory>();
+            _httpClientFactoryMock
+                .Setup(f => f.CreateKinopoiskApiClient(It.IsAny<bool>()))
                 .Returns(() =>
                 {
                     var httpHandler = _vcr.GetVcrHandler();
                     httpHandler.InnerHandler = new HttpClientHandler();
-                    return new HttpClient(httpHandler);
+                    var client = new HttpClient(httpHandler);
+                    client.DefaultRequestHeaders.Add("X-API-KEY", ApiToken);
+                    return client;
                 });
         }
+
+        private KinopoiskApiClient CreateApiClient()
+            => new(_loggerFactory.CreateLogger<KinopoiskApiClient>(), _httpClientFactoryMock.Object);
 
         private string GetMethodName([CallerMemberName] string memberName = "") => memberName;
 
@@ -43,7 +49,7 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         {
             using (_vcr.UseCassette($"{GetMethodName()}_{filmId}", RecordMode.NewEpisodes))
             {
-                var apiClient = new KinopoiskApiClient(ApiToken, _loggerFactory.CreateLogger<KinopoiskApiClient>(), _clientFactoryMock.Object);
+                var apiClient = CreateApiClient();
 
                 var res = await apiClient.GetSingleFilm(filmId);
 
@@ -61,7 +67,7 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         {
             using (_vcr.UseCassette($"{GetMethodName()}_{filmId}", RecordMode.NewEpisodes))
             {
-                var apiClient = new KinopoiskApiClient(ApiToken, _loggerFactory.CreateLogger<KinopoiskApiClient>(), _clientFactoryMock.Object);
+                var apiClient = CreateApiClient();
 
                 var res = await apiClient.GetSingleFilm(filmId);
 
@@ -78,7 +84,7 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         {
             using (_vcr.UseCassette($"{GetMethodName()}_{filmId}", RecordMode.NewEpisodes))
             {
-                var apiClient = new KinopoiskApiClient(ApiToken, _loggerFactory.CreateLogger<KinopoiskApiClient>(), _clientFactoryMock.Object);
+                var apiClient = CreateApiClient();
 
                 var res = await apiClient.GetStaff(filmId);
 
@@ -93,7 +99,7 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         {
             using (_vcr.UseCassette($"{GetMethodName()}_{personId}", RecordMode.NewEpisodes))
             {
-                var apiClient = new KinopoiskApiClient(ApiToken, _loggerFactory.CreateLogger<KinopoiskApiClient>(), _clientFactoryMock.Object);
+                var apiClient = CreateApiClient();
 
                 var res = await apiClient.GetPerson(personId);
 
@@ -109,7 +115,7 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         {
             using (_vcr.UseCassette($"{GetMethodName()}_{filmId}", RecordMode.NewEpisodes))
             {
-                var apiClient = new KinopoiskApiClient(ApiToken, _loggerFactory.CreateLogger<KinopoiskApiClient>(), _clientFactoryMock.Object);
+                var apiClient = CreateApiClient();
 
                 var res = await apiClient.GetTrailers(filmId);
 
@@ -124,7 +130,7 @@ namespace KinopoiskUnofficialInfo.ApiClient.Tests
         {
             using (_vcr.UseCassette($"{GetMethodName()}_{filmId}", RecordMode.NewEpisodes))
             {
-                var apiClient = new KinopoiskApiClient(ApiToken, _loggerFactory.CreateLogger<KinopoiskApiClient>(), _clientFactoryMock.Object);
+                var apiClient = CreateApiClient();
 
                 var res = await apiClient.GetTrailers(filmId);
 

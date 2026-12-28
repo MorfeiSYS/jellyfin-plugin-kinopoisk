@@ -13,5 +13,8 @@ namespace Jellyfin.Plugin.Kinopoisk
         public const string ProviderId = "kinopoisk";
         public const string ProviderName = "КиноПоиск";
         public const string ProviderMetadataLanguage = "ru";
+
+        public const string HttpClientMetadata = "KinopoiskMetadata";
+        public const string HttpClientImageProbe = "KinopoiskImageProbe";
     }
 }
