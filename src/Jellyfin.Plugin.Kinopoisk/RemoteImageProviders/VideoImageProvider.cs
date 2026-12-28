@@ -17,6 +17,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 {
     public class VideoImageProvider : BaseImageProvider
     {
+        private const int MaxImagePages = 3;
         private readonly ILogger<VideoImageProvider> _logger;
         private readonly IKinopoiskApiClient _apiClient;
         private readonly IProviderIdResolver<BaseItem> _providerIdResolver;
@@ -38,7 +39,9 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             => new ImageType[]
             {
                 ImageType.Primary,
-                ImageType.Backdrop
+                ImageType.Backdrop,
+                ImageType.Thumb,
+                ImageType.Banner
             };
 
         public override async Task<IEnumerable<RemoteImageInfo>> GetImages(BaseItem item, CancellationToken cancellationToken)
@@ -47,9 +50,75 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             if (!resolveResult)
                 return Enumerable.Empty<RemoteImageInfo>();
 
-            var film = await _apiClient.GetSingleFilm(kinopoiskId, cancellationToken);
+            Film film = null;
+            try
+            {
+                film = await _apiClient.GetSingleFilm(kinopoiskId, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Kinopoisk film request failed for {Id}", kinopoiskId);
+            }
 
-            return await FilterEmptyImages(film.ToRemoteImageInfos());
+            var frames = await SafeGet(() => _apiClient.GetFrames(kinopoiskId, cancellationToken), "frames", kinopoiskId);
+            var posters = await GetAllImages(kinopoiskId, "POSTER", cancellationToken);
+            var stills = await GetAllImages(kinopoiskId, "STILL", cancellationToken);
+            var wallpapers = await GetAllImages(kinopoiskId, "WALLPAPER", cancellationToken);
+            var covers = await GetAllImages(kinopoiskId, "COVER", cancellationToken);
+            var fanArt = await GetAllImages(kinopoiskId, "FAN_ART", cancellationToken);
+
+            var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt).ToList();
+            var postersOnly = images.Where(i => i.Type == ImageType.Primary);
+            var others = images.Where(i => i.Type != ImageType.Primary);
+            var filteredPosters = await FilterEmptyImages(postersOnly);
+            return filteredPosters.Concat(others);
+        }
+
+        private async Task<FilmImagesResponse> GetAllImages(int kinopoiskId, string imageType, CancellationToken cancellationToken)
+        {
+            var merged = new FilmImagesResponse { Items = new List<FilmImageItem>() };
+            var first = await SafeGet(() => _apiClient.GetImages(kinopoiskId, imageType, 1, cancellationToken), imageType, kinopoiskId);
+            AppendImages(merged, first);
+
+            var totalPages = first?.TotalPages ?? 1;
+            if (totalPages < 1)
+                totalPages = 1;
+            var lastPage = Math.Min(totalPages, MaxImagePages);
+            for (var page = 2; page <= lastPage; page++)
+            {
+                var next = await SafeGet(() => _apiClient.GetImages(kinopoiskId, imageType, page, cancellationToken), imageType, kinopoiskId);
+                AppendImages(merged, next);
+            }
+
+            merged.Total = merged.Items.Count;
+            merged.TotalPages = lastPage;
+            return merged;
+        }
+
+        private static void AppendImages(FilmImagesResponse target, FilmImagesResponse source)
+        {
+            if (source?.Items is null)
+                return;
+
+            foreach (var item in source.Items)
+            {
+                if (item != null)
+                    target.Items.Add(item);
+            }
+        }
+
+        private async Task<T> SafeGet<T>(Func<Task<T>> factory, string kind, int kinopoiskId)
+            where T : class, new()
+        {
+            try
+            {
+                return await factory().ConfigureAwait(false) ?? new T();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Kinopoisk {Kind} request failed for {Id}", kind, kinopoiskId);
+                return new T();
+            }
         }
     }
 }

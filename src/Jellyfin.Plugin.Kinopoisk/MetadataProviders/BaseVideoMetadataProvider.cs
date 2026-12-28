@@ -66,6 +66,19 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             if (remoteTrailers is not null)
                 result.Item.RemoteTrailers = remoteTrailers;
 
+            try
+            {
+                if (result.Item != null)
+                {
+                    var distributions = await _apiClient.GetDistributions(kinopoiskId, cancellationToken);
+                    result.Item.ApplyDistributions(distributions);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                _logger.LogDebug(ex, "Kinopoisk distributions request failed for {Id}", kinopoiskId);
+            }
+
             return result;
         }
 

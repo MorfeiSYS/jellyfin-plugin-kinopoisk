@@ -8,6 +8,22 @@
   "imageUrl": "https://kinopoisk.userecho.com/s/attachments/28876/0/1/25f8c0315e6ccb2aa6c2642e48f2c9e9.png",
   "versions": [
     {
+      "version": "10.10.7.0",
+      "checksum": "75e37447c54da39b81daa62fe0f3461b",
+      "changelog": "- Задники и фоновые кадры с КиноПоиска (`/frames`, stills, wallpaper, fan art)\n- Дополнительные постеры и обложки (COVER как Banner)\n- Длительность фильма/серии, студии и дата мировой премьеры\n- Статус сериала и дата окончания\n- Названия, описания и даты выхода серий",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.7/jellyfin-plugin-kinopoisk_10.10.7.0-jf12.zip",
+      "timestamp": "2026-12-28T16:23:17Z"
+    },
+    {
+      "version": "10.10.7.0",
+      "checksum": "2b415340fdb51a9bc6a77fd94fb90cbc",
+      "changelog": "- Задники и фоновые кадры с КиноПоиска (`/frames`, stills, wallpaper, fan art)\n- Дополнительные постеры и обложки (COVER как Banner)\n- Длительность фильма/серии, студии и дата мировой премьеры\n- Статус сериала и дата окончания\n- Названия, описания и даты выхода серий",
+      "targetAbi": "10.10.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.7/jellyfin-plugin-kinopoisk_10.10.7.0.zip",
+      "timestamp": "2026-12-28T16:23:17Z"
+    },
+    {
       "version": "10.10.6.0",
       "checksum": "aafaecd97c8c87373f748d797181143e",
       "changelog": "- Возрастной рейтинг без HTML: в списках больше не показывается `<span…>`\n- После обновления плагина HTML-рейтинги в библиотеке переписываются автоматически\n- Номер версии увеличен, чтобы Jellyfin предложил обновление с 10.10.5.0",

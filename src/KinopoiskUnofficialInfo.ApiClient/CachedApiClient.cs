@@ -36,12 +36,30 @@ namespace KinopoiskUnofficialInfo.ApiClient
         public Task<FilmSearchResponse> SearchByKeyword(string keyword, int page = 1, CancellationToken? cancellationToken = null)
             => TryGetValue(GenerateKey(nameof(SearchByKeyword), keyword, page), c => c.SearchByKeyword(keyword, page, cancellationToken));
 
+        public Task<FilmFrameResponse> GetFrames(int filmId, CancellationToken? cancellationToken = null)
+            => TryGetValue(GenerateKey(nameof(GetFrames), filmId), c => c.GetFrames(filmId, cancellationToken));
+
+        public Task<FilmImagesResponse> GetImages(int filmId, string imageType, int page = 1, CancellationToken? cancellationToken = null)
+            => TryGetValue(GenerateKey(nameof(GetImages), filmId, imageType, page), c => c.GetImages(filmId, imageType, page, cancellationToken));
+
+        public Task<DistributionResponse> GetDistributions(int filmId, CancellationToken? cancellationToken = null)
+            => TryGetValue(GenerateKey(nameof(GetDistributions), filmId), c => c.GetDistributions(filmId, cancellationToken));
+
+        public Task<SeasonResponse> GetSeasons(int filmId, CancellationToken? cancellationToken = null)
+            => TryGetValue(GenerateKey(nameof(GetSeasons), filmId), c => c.GetSeasons(filmId, cancellationToken));
+
         private static string GenerateKey(params object[] objects)
         {
             var key = string.Empty;
 
             foreach (var obj in objects)
             {
+                if (obj is null)
+                {
+                    key += ";";
+                    continue;
+                }
+
                 var objType = obj.GetType();
                 if (objType.IsPrimitive || objType == typeof(string))
                 {

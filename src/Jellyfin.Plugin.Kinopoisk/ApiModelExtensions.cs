@@ -75,10 +75,9 @@ namespace Jellyfin.Plugin.Kinopoisk
 
             FillCommonFilmInfo(src, res);
 
-            // res.EndDate = src.Data.GetEndDate();
-            // res.Status = src.Data.IsContinuing()
-            //     ? SeriesStatus.Continuing
-            //     : SeriesStatus.Ended;
+            if (src.EndYear > 1900)
+                res.EndDate = new DateTime(src.EndYear, 12, 31);
+            res.Status = src.Completed ? SeriesStatus.Ended : SeriesStatus.Continuing;
 
             return res;
         }
@@ -103,6 +102,8 @@ namespace Jellyfin.Plugin.Kinopoisk
             dst.PremiereDate = src.GetPremiereDate();
             if (1900 < src.Year)
                 dst.ProductionYear = src.Year;
+            if (src.FilmLength > 0)
+                dst.RunTimeTicks = TimeSpan.FromMinutes(src.FilmLength).Ticks;
             if (!string.IsNullOrWhiteSpace(src.Slogan))
                 dst.Tagline = src.Slogan;
             dst.Overview = src.Description;
@@ -134,6 +135,81 @@ namespace Jellyfin.Plugin.Kinopoisk
                 dst.SetProviderId(MetadataProvider.Imdb, src.ImdbId);
         }
 
+        public static void ApplyDistributions(this BaseItem dst, DistributionResponse distributions)
+        {
+            if (dst is null || distributions?.Items is null || distributions.Items.Count < 1)
+                return;
+
+            DateTime? premiere = null;
+            var studios = new List<string>();
+
+            foreach (var item in distributions.Items)
+            {
+                if (item is null)
+                    continue;
+
+                if (item.Companies != null)
+                {
+                    foreach (var company in item.Companies)
+                    {
+                        if (!string.IsNullOrWhiteSpace(company?.Name) && !studios.Contains(company.Name))
+                            studios.Add(company.Name);
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(item.Date) || !DateTime.TryParse(item.Date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+                    continue;
+
+                if (item.Type == DistributionType.WORLD_PREMIER || item.Type == DistributionType.PREMIERE)
+                {
+                    if (premiere is null || date < premiere)
+                        premiere = date;
+                }
+                else if (premiere is null && item.Country?.Country1 == "Россия")
+                {
+                    premiere = date;
+                }
+            }
+
+            if (premiere.HasValue)
+                dst.PremiereDate = premiere;
+
+            if (studios.Count > 0)
+                dst.Studios = studios.ToArray();
+        }
+
+        public static MediaBrowser.Controller.Entities.TV.Episode ToEpisode(
+            this KinopoiskUnofficialInfo.ApiClient.Episode src,
+            int? runtimeMinutes)
+        {
+            if (src is null)
+                return null;
+
+            var name = src.NameRu;
+            if (string.IsNullOrWhiteSpace(name))
+                name = src.NameEn;
+
+            var res = new MediaBrowser.Controller.Entities.TV.Episode
+            {
+                Name = name,
+                IndexNumber = src.EpisodeNumber,
+                ParentIndexNumber = src.SeasonNumber,
+                Overview = src.Synopsis
+            };
+
+            if (!string.IsNullOrWhiteSpace(src.ReleaseDate)
+                && DateTime.TryParse(src.ReleaseDate, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var premiere))
+            {
+                res.PremiereDate = premiere;
+                res.ProductionYear = premiere.Year;
+            }
+
+            if (runtimeMinutes.GetValueOrDefault() > 0)
+                res.RunTimeTicks = TimeSpan.FromMinutes(runtimeMinutes.Value).Ticks;
+
+            return res;
+        }
+
         public static float? GetCriticRatingAsTenPointBased(this Film src)
         {
             if (src is null)
@@ -149,31 +225,69 @@ namespace Jellyfin.Plugin.Kinopoisk
         }
 
         public static IEnumerable<RemoteImageInfo> ToRemoteImageInfos(this Film src)
+            => ToRemoteImageInfos(src, null, null, null, null, null);
+
+        public static IEnumerable<RemoteImageInfo> ToRemoteImageInfos(
+            this Film src,
+            FilmFrameResponse frames,
+            FilmImagesResponse posters,
+            FilmImagesResponse stills,
+            FilmImagesResponse wallpapers,
+            FilmImagesResponse covers,
+            FilmImagesResponse fanArt = null)
         {
-            var res = Enumerable.Empty<RemoteImageInfo>();
-            if (src is null)
+            var res = new List<RemoteImageInfo>();
+            if (src is null && frames is null && posters is null && stills is null && wallpapers is null && covers is null && fanArt is null)
                 return res;
 
-            if (src?.PosterUrl != null)
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            void Add(ImageType type, string url)
             {
-                var mainPoster = new RemoteImageInfo(){
-                    Type = ImageType.Primary,
-                    Url = src.PosterUrl,
+                if (string.IsNullOrWhiteSpace(url) || url.Contains("no-poster", StringComparison.OrdinalIgnoreCase))
+                    return;
+                if (!seen.Add($"{type}|{url}"))
+                    return;
+
+                res.Add(new RemoteImageInfo
+                {
+                    Type = type,
+                    Url = url,
                     Language = Constants.ProviderMetadataLanguage,
                     ProviderName = Constants.ProviderName
-                };
-                res = res.Concat(Enumerable.Repeat(mainPoster, 1));
+                });
             }
 
-            // if (src.Images != null)
-            // {
-            //     if (src.Images.Posters != null)
-            //         res = res.Concat(src.Images.Posters.ToRemoteImageInfos(ImageType.Primary));
-            //     if  (src.Images.Backdrops != null)
-            //         res = res.Concat(src.Images.Backdrops.ToRemoteImageInfos(ImageType.Backdrop));
-            // }
+            Add(ImageType.Primary, src?.PosterUrl);
+            AddImageItems(posters, ImageType.Primary, Add);
+            AddFrames(frames, Add);
+            AddImageItems(stills, ImageType.Backdrop, Add);
+            AddImageItems(wallpapers, ImageType.Backdrop, Add);
+            AddImageItems(fanArt, ImageType.Backdrop, Add);
+            AddImageItems(covers, ImageType.Banner, Add);
 
             return res;
+        }
+
+        private static void AddFrames(FilmFrameResponse frames, Action<ImageType, string> add)
+        {
+            if (frames?.Frames is null)
+                return;
+
+            foreach (var frame in frames.Frames)
+            {
+                add(ImageType.Backdrop, frame?.Image);
+                add(ImageType.Thumb, frame?.Image);
+            }
+        }
+
+        private static void AddImageItems(FilmImagesResponse images, ImageType type, Action<ImageType, string> add)
+        {
+            if (images?.Items is null)
+                return;
+
+            foreach (var item in images.Items)
+                add(type, item?.ImageUrl);
         }
 
         // public static IEnumerable<RemoteImageInfo> ToRemoteImageInfos(this IEnumerable<Images_posters> src, ImageType imageType)

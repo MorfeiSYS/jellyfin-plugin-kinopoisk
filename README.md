@@ -29,9 +29,13 @@ Fetches metadata from https://www.kinopoisk.ru/. This site is popular in the Rus
 На данный момент грузятся:
 - Рейтинг
 - Описание
-- Постеры и задники
+- Постеры, дополнительные обложки и задники (кадры, stills, обои, fan art)
+- Длительность, студии, дата премьеры
 - Актёры
+- Для сериалов: статус, год окончания, названия и описания серий
 - Трейлеры (только те, что лежат на ютубе - Jellyfin-Web не умеет играть трейлеры, лежащие на самом КиноПоиске)
+
+После обновления плагина для уже добавленных фильмов выполните **Обновить метаданные → заменить все метаданные** и **Обновить изображения**, иначе Jellyfin оставит старый постер без задников.
 
 Плагин будет пытаться найти в имени файла (для фильмов) или имени корневой папки (для сериалов) паттерн вида "kp-12345" или "kp12345", где число - id фильма на сайте КиноПоиск.
 
@@ -58,10 +62,10 @@ pwsh -File scripts/Build-PluginRelease.ps1
 **Порядок релиза (чтобы установка из каталога не падала):**
 
 1. `pwsh -File scripts/Build-PluginRelease.ps1 -NoPause`
-2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.6`).
+2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.7`).
 3. Если zip уже заливали вручную и MD5 другие:  
-   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.6.0 -NoPause`
-4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.6.0`
+   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.7.0 -NoPause`
+4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.7.0`
 5. Push `dist/manifest.json` в ветку `dev`, обновить каталог плагинов в Jellyfin.
 6. В каталоге должна появиться **новая** версия (Jellyfin не обновляет плагин, если номер версии не изменился).
 

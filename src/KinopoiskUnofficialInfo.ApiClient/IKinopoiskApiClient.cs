@@ -11,5 +11,9 @@ namespace KinopoiskUnofficialInfo.ApiClient
         Task<ICollection<StaffResponse>> GetStaff(int filmId, CancellationToken? cancellationToken = null);
         Task<VideoResponse> GetTrailers(int filmId, CancellationToken? cancellationToken = null);
         Task<FilmSearchResponse> SearchByKeyword(string keyword, int page = 1, CancellationToken? cancellationToken = null);
+        Task<FilmFrameResponse> GetFrames(int filmId, CancellationToken? cancellationToken = null);
+        Task<FilmImagesResponse> GetImages(int filmId, string imageType, int page = 1, CancellationToken? cancellationToken = null);
+        Task<DistributionResponse> GetDistributions(int filmId, CancellationToken? cancellationToken = null);
+        Task<SeasonResponse> GetSeasons(int filmId, CancellationToken? cancellationToken = null);
     }
 }
