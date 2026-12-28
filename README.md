@@ -58,11 +58,12 @@ pwsh -File scripts/Build-PluginRelease.ps1
 **Порядок релиза (чтобы установка из каталога не падала):**
 
 1. `pwsh -File scripts/Build-PluginRelease.ps1 -NoPause`
-2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.5`).
+2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.6`).
 3. Если zip уже заливали вручную и MD5 другие:  
-   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.5.0 -NoPause`
-4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.5.0`
+   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.6.0 -NoPause`
+4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.6.0`
 5. Push `dist/manifest.json` в ветку `dev`, обновить каталог плагинов в Jellyfin.
+6. В каталоге должна появиться **новая** версия (Jellyfin не обновляет плагин, если номер версии не изменился).
 
 | Jellyfin на сервере | Скачивается |
 |---------------------|-------------|
@@ -78,3 +79,5 @@ pwsh -File scripts/Build-PluginRelease.ps1
 ## Поддержать автора
 
 - [CloudTips](https://pay.cloudtips.ru/p/0141a1b4)
+
+![QR-код для доната](docs/qrCode.png)

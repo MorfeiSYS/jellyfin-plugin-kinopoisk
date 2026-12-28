@@ -6,6 +6,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Providers;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Kinopoisk
@@ -18,6 +19,7 @@ namespace Jellyfin.Plugin.Kinopoisk
         public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
         {
             serviceCollection.AddSingleton<IKinopoiskHttpClientFactory, KinopoiskPluginHttpClientFactory>();
+            serviceCollection.AddHostedService<LegacyHtmlAgeRatingCleanup>();
 
             serviceCollection.AddHttpClient(Constants.HttpClientMetadata)
                 .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(

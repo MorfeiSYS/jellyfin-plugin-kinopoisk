@@ -2,3 +2,10 @@ src/*/bin/*
 src/*/obj/*
 .devcontainer
 .DS_Store
+
+# Finished plugin packages
+!dist/
+!dist/**
+!dist/kinopoisk/
+!dist/kinopoisk/*.zip
+!dist/manifest.json
