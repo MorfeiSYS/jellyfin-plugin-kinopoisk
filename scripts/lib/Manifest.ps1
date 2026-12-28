@@ -172,3 +172,60 @@ function Update-JellyfinPluginManifestRelease {
     "[$body]" | Set-Content -LiteralPath $ManifestPath -Encoding UTF8NoBOM -NoNewline
     Add-Content -LiteralPath $ManifestPath -Value '' -Encoding UTF8NoBOM
 }
+
+function Sync-ManifestChecksumsFromSourceUrls {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ManifestPath,
+        [string]$PluginVersion,
+        [switch]$AllVersions
+    )
+
+    if (-not (Test-Path -LiteralPath $ManifestPath)) {
+        throw "Manifest not found: $ManifestPath"
+    }
+
+    $root = @(Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 50)
+    if ($root.Count -lt 1) {
+        throw 'Manifest root must be a non-empty array'
+    }
+
+    $plugin = $root[0]
+    $timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $updated = 0
+
+    foreach ($entry in @($plugin.versions)) {
+        if ($PluginVersion -and $entry.version -ne $PluginVersion) {
+            continue
+        }
+        if (-not $AllVersions -and -not $PluginVersion) {
+            throw 'Specify -PluginVersion or -AllVersions'
+        }
+
+        $url = [string]$entry.sourceUrl
+        if ([string]::IsNullOrWhiteSpace($url)) {
+            continue
+        }
+
+        $tmp = Join-Path $env:TEMP "kinopoisk-sync-$([guid]::NewGuid().ToString('N')).zip"
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+            $hash = (Get-FileHash -LiteralPath $tmp -Algorithm MD5).Hash.ToLower()
+            $entry.checksum = $hash
+            $entry.timestamp = $timestamp
+            Write-Host "v$($entry.version) targetAbi $($entry.targetAbi) -> $hash"
+            $updated++
+        }
+        finally {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    if ($updated -lt 1) {
+        throw 'No manifest entries updated'
+    }
+
+    $body = $plugin | ConvertTo-Json -Depth 50
+    "[$body]" | Set-Content -LiteralPath $ManifestPath -Encoding UTF8NoBOM -NoNewline
+    Add-Content -LiteralPath $ManifestPath -Value '' -Encoding UTF8NoBOM
+}

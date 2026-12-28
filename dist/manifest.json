@@ -9,7 +9,7 @@
   "versions": [
     {
       "version": "10.10.5.0",
-      "checksum": "85723bb2a941d1ac6e10a93031d47e9c",
+      "checksum": "3667a7bd79718e37ae9b1f9a5adbdc02",
       "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина",
       "targetAbi": "12.0.0.0",
       "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.5/jellyfin-plugin-kinopoisk_10.10.5.0-jf12.zip",
@@ -17,7 +17,7 @@
     },
     {
       "version": "10.10.5.0",
-      "checksum": "f4e7bf333eded5362a91ae26bec336f7",
+      "checksum": "8adc4149b19240b21369e156dfdfa64a",
       "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина",
       "targetAbi": "10.10.0",
       "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.5/jellyfin-plugin-kinopoisk_10.10.5.0.zip",

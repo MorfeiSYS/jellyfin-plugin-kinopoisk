@@ -65,7 +65,14 @@ pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
 
 На Linux/WSL: `scripts/build-release.sh -UpdateManifest`.
 
-После сборки в релиз на GitHub нужно загружать **те же** файлы из `dist/kinopoisk/`, что использовались при `-UpdateManifest` — иначе Jellyfin откажется ставить плагин из‑за несовпадения `checksum` (MD5).
+После сборки в релиз на GitHub нужно загружать **те же** файлы из `dist/kinopoisk/`, что использовались при `-UpdateManifest` — иначе Jellyfin откажется ставить плагин из‑за несовпадения `checksum` (MD5). Если zip в релизе уже заменили, выполните:
+
+```powershell
+pwsh -File scripts/Sync-ManifestChecksums.ps1 -PluginVersion 10.10.5.0
+pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.5.0
+```
+
+и запушьте обновлённый `dist/manifest.json` в ветку `dev`.
 
 ## Поддержать автора
 

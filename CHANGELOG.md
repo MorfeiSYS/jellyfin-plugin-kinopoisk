@@ -6,7 +6,7 @@
 - Настройка HTTP(S)-прокси для API и постеров
 - Ссылка на донат в параметрах плагина
 - Каталог обновлений: [manifest на ветке `dev`](https://raw.githubusercontent.com/MorfeiSYS/jellyfin-plugin-kinopoisk/dev/dist/manifest.json), [релизы MorfeiSYS](https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases)
-- Исправлены MD5 в manifest для архивов релиза `10.10.5` (должны совпадать с загруженными на GitHub zip)
+- Исправлены MD5 в manifest для архивов релиза `10.10.5` (должны совпадать с загруженными на GitHub zip); скрипт `scripts/Sync-ManifestChecksums.ps1`
 - Цветной возрастной рейтинг: маркер 🟢/🟡/🔴 + `N+` вместо HTML (корректно в списках Jellyfin)
 
 ## [10.10.4.0]
