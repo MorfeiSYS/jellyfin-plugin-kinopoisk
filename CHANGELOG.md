@@ -5,6 +5,7 @@
 - Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)
 - Настройка HTTP(S)-прокси для API и постеров
 - Ссылка на донат в параметрах плагина
+- Каталог обновлений: [manifest на ветке `dev`](https://raw.githubusercontent.com/MorfeiSYS/jellyfin-plugin-kinopoisk/dev/dist/manifest.json), [релизы MorfeiSYS](https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases)
 
 ## [10.10.4.0]
 

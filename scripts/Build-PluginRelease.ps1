@@ -9,7 +9,8 @@ param(
     [switch]$UpdateManifest,
     [string]$SourceUrl,
     [string]$Changelog,
-    [string]$Repository = 'LinFor/jellyfin-plugin-kinopoisk',
+    [string]$Repository = 'MorfeiSYS/jellyfin-plugin-kinopoisk',
+    [string]$ReleaseTag,
     [string]$RepositoryRoot = $(Resolve-Path (Join-Path $PSScriptRoot '..')),
     [switch]$NoPause
 )
@@ -32,6 +33,10 @@ if (-not $Version) {
 
 if (-not $Changelog) {
     $Changelog = Get-ChangelogSection -ChangelogPath $changelogPath -Version $Version
+}
+
+if ([string]::IsNullOrWhiteSpace($ReleaseTag)) {
+    $ReleaseTag = Get-DefaultGitHubReleaseTag -Version $Version
 }
 
 $buildTargets = @(
@@ -102,7 +107,7 @@ foreach ($target in $buildTargets) {
     Write-Host "MD5: $hash"
 
     if ($UpdateManifest) {
-        $entrySourceUrl = "https://github.com/$Repository/releases/download/v$Version/$zipName"
+        $entrySourceUrl = Get-GitHubReleaseDownloadUrl -Repository $Repository -ReleaseTag $ReleaseTag -ZipFileName $zipName
         if ($SourceUrl -and $target.ZipSuffix -eq '' -and $buildTargets.Count -eq 1) {
             $entrySourceUrl = $SourceUrl
         }

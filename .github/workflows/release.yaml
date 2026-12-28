@@ -61,7 +61,14 @@ jobs:
           exit 1
         fi
 
+        if echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.0$'; then
+          RELEASE_TAG=$(echo "$VERSION" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)\.0$/\1/')
+        else
+          RELEASE_TAG="v$VERSION"
+        fi
+
         echo "VERSION=$VERSION" >> $GITHUB_ENV
+        echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
         echo "version=$VERSION" >> $GITHUB_OUTPUT
 
     - name: Extract changelog
@@ -108,7 +115,8 @@ jobs:
           -Version "${VERSION}" \
           -TargetAbi "${{ env.TARGET_ABI }}" \
           -UpdateManifest \
-          -Repository "${{ github.repository }}"
+          -Repository "${{ github.repository }}" \
+          -ReleaseTag "${RELEASE_TAG}"
         echo "RELEASE_FILENAME=jellyfin-plugin-kinopoisk_${VERSION}.zip" >> $GITHUB_ENV
         echo "RELEASE_FILE_JF12=${DIST_ARCHIVES_PATH}/jellyfin-plugin-kinopoisk_${VERSION}-jf12.zip" >> $GITHUB_ENV
 
@@ -116,7 +124,7 @@ jobs:
       id: create_release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v${{ env.VERSION }}
+        tag_name: ${{ env.RELEASE_TAG }}
         body: ${{ steps.changelog.outputs.changelog }}
         files: |
           ${{ env.DIST_ARCHIVES_PATH }}/jellyfin-plugin-kinopoisk_${{ env.VERSION }}.zip

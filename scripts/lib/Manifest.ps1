@@ -63,6 +63,32 @@ function Get-ChangelogSection {
     return $text
 }
 
+function Get-DefaultGitHubReleaseTag {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Version
+    )
+
+    if ($Version -match '^(\d+\.\d+\.\d+)\.0$') {
+        return $Matches[1]
+    }
+
+    return "v$Version"
+}
+
+function Get-GitHubReleaseDownloadUrl {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Repository,
+        [Parameter(Mandatory = $true)]
+        [string]$ReleaseTag,
+        [Parameter(Mandatory = $true)]
+        [string]$ZipFileName
+    )
+
+    return "https://github.com/$Repository/releases/download/$ReleaseTag/$ZipFileName"
+}
+
 function Get-KinopoiskPluginZipFileName {
     param(
         [Parameter(Mandatory = $true)]

@@ -4,7 +4,11 @@ Fetches metadata from https://www.kinopoisk.ru/. This site is popular in the Rus
 
 ## Установка
 
-Администрирование - Панель - Расширенное - Плагины - вкладка Репозитории - добавить адрес https://raw.githubusercontent.com/LinFor/jellyfin-plugin-kinopoisk/master/dist/manifest.json.
+Администрирование - Панель - Расширенное - Плагины - вкладка Репозитории — добавить адрес:
+
+`https://raw.githubusercontent.com/MorfeiSYS/jellyfin-plugin-kinopoisk/dev/dist/manifest.json`
+
+Релизы: [github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases](https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases).
 
 После этого на вкладке Каталог найти "КиноПоиск" (раздел Метаданные) и установить.
 
@@ -55,7 +59,7 @@ pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
 | 10.10 – 11.x | `jellyfin-plugin-kinopoisk_<версия>.zip` (`targetAbi` **10.10.0**) |
 | 12.0 и выше | `jellyfin-plugin-kinopoisk_<версия>-jf12.zip` (`targetAbi` **12.0.0.0**) |
 
-Параметры: `-Version`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`.
+Параметры: `-Version`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-ReleaseTag`, `-Repository`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`. По умолчанию `-Repository MorfeiSYS/jellyfin-plugin-kinopoisk`; тег GitHub Release для `10.10.5.0` — `10.10.5` (без префикса `v`).
 
 В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси.
 
