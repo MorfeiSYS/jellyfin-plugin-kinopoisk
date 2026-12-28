@@ -48,9 +48,14 @@ pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
 | `jellyfin-plugin-kinopoisk_<версия>.zip` | 10.10 – 11.x (net9.0) | `10.10.0` |
 | `jellyfin-plugin-kinopoisk_<версия>-jf12.zip` | 12.x, в т.ч. 12.4 (net10.0) | `12.0.0.0` |
 
-При `-UpdateManifest` в `dist/manifest.json` добавляются обе записи.
+При `-UpdateManifest` в `dist/manifest.json` для одной версии плагина добавляются **две** записи с общим `version`, но разными `targetAbi` и `sourceUrl`. Jellyfin при установке/обновлении оставляет только записи, у которых `targetAbi` не выше версии сервера; при нескольких подходящих записях с одинаковым `version` берётся **первая** в списке — поэтому в manifest сначала идёт сборка для 12.x (`-jf12.zip`), затем для &lt; 12 (обычный zip).
 
-Параметры: `-Version`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-SourceUrl`, `-Changelog`, `-Configuration`.
+| Jellyfin на сервере | Скачивается |
+|---------------------|-------------|
+| 10.10 – 11.x | `jellyfin-plugin-kinopoisk_<версия>.zip` (`targetAbi` **10.10.0**) |
+| 12.0 и выше | `jellyfin-plugin-kinopoisk_<версия>-jf12.zip` (`targetAbi` **12.0.0.0**) |
+
+Параметры: `-Version`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`.
 
 В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси.
 

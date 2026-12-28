@@ -63,6 +63,15 @@ function Get-ChangelogSection {
     return $text
 }
 
+function Get-KinopoiskPluginZipFileName {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Version,
+        [string]$ZipSuffix = ''
+    )
+    return "jellyfin-plugin-kinopoisk_${Version}${ZipSuffix}.zip"
+}
+
 function Update-JellyfinPluginManifest {
     param(
         [Parameter(Mandatory = $true)]
@@ -80,9 +89,43 @@ function Update-JellyfinPluginManifest {
         [string]$Timestamp = $(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     )
 
+    $entry = [ordered]@{
+        checksum  = $Checksum
+        changelog = $Changelog
+        targetAbi = $TargetAbi
+        sourceUrl = $SourceUrl
+        timestamp = $Timestamp
+        version   = $Version
+    }
+
+    Update-JellyfinPluginManifestRelease `
+        -ManifestPath $ManifestPath `
+        -Version $Version `
+        -Entries @($entry)
+}
+
+function Update-JellyfinPluginManifestRelease {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ManifestPath,
+        [Parameter(Mandatory = $true)]
+        [string]$Version,
+        [Parameter(Mandatory = $true)]
+        [array]$Entries
+    )
+
     if (-not (Test-Path -LiteralPath $ManifestPath)) {
         throw "Manifest not found: $ManifestPath"
     }
+
+    if ($Entries.Count -lt 1) {
+        throw 'At least one manifest entry required'
+    }
+
+    # Jellyfin 12+: same plugin version -> first compatible manifest row wins; list 12.x before 10.10.x.
+    $sortedEntries = $Entries | Sort-Object {
+        [System.Version]::Parse($_.targetAbi)
+    } -Descending
 
     $root = @(Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 50)
     if ($root.Count -lt 1) {
@@ -90,16 +133,8 @@ function Update-JellyfinPluginManifest {
     }
 
     $plugin = $root[0]
-    $entry = [ordered]@{
-        version   = $Version
-        checksum  = $Checksum
-        changelog = $Changelog
-        targetAbi = $TargetAbi
-        sourceUrl = $SourceUrl
-        timestamp = $Timestamp
-    }
-
-    $plugin.versions = @($entry) + @($plugin.versions)
+    $remaining = @($plugin.versions | Where-Object { $_.version -ne $Version })
+    $plugin.versions = @($sortedEntries) + $remaining
 
     $body = $plugin | ConvertTo-Json -Depth 50
     "[$body]" | Set-Content -LiteralPath $ManifestPath -Encoding UTF8NoBOM -NoNewline

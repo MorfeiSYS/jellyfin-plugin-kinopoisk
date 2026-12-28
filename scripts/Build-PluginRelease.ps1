@@ -60,6 +60,8 @@ New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
 $zipCmd = Get-Command zip -ErrorAction SilentlyContinue
 $results = @()
+$manifestEntries = [System.Collections.Generic.List[object]]::new()
+$releaseTimestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 
 foreach ($target in $buildTargets) {
     $pluginDll = Join-Path $srcRoot "Jellyfin.Plugin.Kinopoisk/bin/$Configuration/$($target.Tfm)/Jellyfin.Plugin.Kinopoisk.dll"
@@ -72,7 +74,7 @@ foreach ($target in $buildTargets) {
         throw "ApiClient DLL not found: $apiDll"
     }
 
-    $zipName = "jellyfin-plugin-kinopoisk_${Version}$($target.ZipSuffix).zip"
+    $zipName = Get-KinopoiskPluginZipFileName -Version $Version -ZipSuffix $target.ZipSuffix
     $zipPath = Join-Path $distDir $zipName
 
     if (Test-Path -LiteralPath $zipPath) {
@@ -100,23 +102,19 @@ foreach ($target in $buildTargets) {
     Write-Host "MD5: $hash"
 
     if ($UpdateManifest) {
-        $entrySourceUrl = $SourceUrl
-        if (-not $entrySourceUrl) {
-            $entrySourceUrl = "https://github.com/$Repository/releases/download/v$Version/$zipName"
-        }
-        elseif ($target.ZipSuffix -ne '') {
-            $entrySourceUrl = "https://github.com/$Repository/releases/download/v$Version/$zipName"
+        $entrySourceUrl = "https://github.com/$Repository/releases/download/v$Version/$zipName"
+        if ($SourceUrl -and $target.ZipSuffix -eq '' -and $buildTargets.Count -eq 1) {
+            $entrySourceUrl = $SourceUrl
         }
 
-        Update-JellyfinPluginManifest `
-            -ManifestPath $manifestPath `
-            -Version $Version `
-            -Checksum $hash `
-            -Changelog $Changelog `
-            -TargetAbi $target.TargetAbi `
-            -SourceUrl $entrySourceUrl
-
-        Write-Host "Manifest: $($target.TargetAbi) -> $zipName"
+        $manifestEntries.Add([ordered]@{
+            version   = $Version
+            checksum  = $hash
+            changelog = $Changelog
+            targetAbi = $target.TargetAbi
+            sourceUrl = $entrySourceUrl
+            timestamp = $releaseTimestamp
+        })
     }
 
     $results += [pscustomobject]@{
@@ -125,6 +123,19 @@ foreach ($target in $buildTargets) {
         Version   = $Version
         ZipPath   = $zipPath
         Checksum  = $hash
+    }
+}
+
+if ($UpdateManifest -and $manifestEntries.Count -gt 0) {
+    Update-JellyfinPluginManifestRelease `
+        -ManifestPath $manifestPath `
+        -Version $Version `
+        -Entries @($manifestEntries)
+
+    foreach ($entry in ($manifestEntries | Sort-Object { [System.Version]::Parse($_.targetAbi) } -Descending)) {
+        $suffix = if ($entry.targetAbi.StartsWith('12.')) { '-jf12' } else { '' }
+        $zip = Get-KinopoiskPluginZipFileName -Version $Version -ZipSuffix $suffix
+        Write-Host "Manifest: targetAbi $($entry.targetAbi) -> $zip"
     }
 }
 

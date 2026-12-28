@@ -8,6 +8,22 @@
   "imageUrl": "https://kinopoisk.userecho.com/s/attachments/28876/0/1/25f8c0315e6ccb2aa6c2642e48f2c9e9.png",
   "versions": [
     {
+      "version": "10.10.5.0",
+      "checksum": "126ce8a9dece172b97501c7b62285ee2",
+      "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/LinFor/jellyfin-plugin-kinopoisk/releases/download/v10.10.5.0/jellyfin-plugin-kinopoisk_10.10.5.0-jf12.zip",
+      "timestamp": "2026-12-28T14:36:23Z"
+    },
+    {
+      "version": "10.10.5.0",
+      "checksum": "e93cbd0f830658a207feb845a655e7cb",
+      "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина",
+      "targetAbi": "10.10.0",
+      "sourceUrl": "https://github.com/LinFor/jellyfin-plugin-kinopoisk/releases/download/v10.10.5.0/jellyfin-plugin-kinopoisk_10.10.5.0.zip",
+      "timestamp": "2026-12-28T14:36:23Z"
+    },
+    {
       "version": "10.10.4.0",
       "checksum": "103cf2d1bde3d4c382ee5396b36800cf",
       "changelog": "- Возрастной рейтинг: отображение `0+` / `6+` / `12+` / `18+` вместо `age18+`; цветовая подсветка в web (настройка в параметрах плагина)\n- Скрипты локальной сборки `scripts/Build-PluginRelease.ps1` и обновления `dist/manifest.json`",
