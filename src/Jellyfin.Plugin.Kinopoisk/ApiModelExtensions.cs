@@ -111,17 +111,17 @@ namespace Jellyfin.Plugin.Kinopoisk
             if (src.Genres != null)
                 foreach(var genre in src.Genres.Select(c => c.Genre1))
                     dst.AddGenre(genre);
+            var colorizeAgeRating = Plugin.Instance?.Configuration?.ColorizeAgeRating ?? true;
             if (!string.IsNullOrEmpty(src.RatingAgeLimits))
             {
-                KinopoiskAgeRating.ApplyAgeRating(
-                    dst,
-                    src.RatingAgeLimits,
-                    Plugin.Instance.Configuration.ColorizeAgeRating);
+                KinopoiskAgeRating.ApplyAgeRating(dst, src.RatingAgeLimits, colorizeAgeRating);
                 if (string.IsNullOrEmpty(dst.OfficialRating))
                     dst.OfficialRating = src.RatingMpaa;
             }
             else
                 dst.OfficialRating = src.RatingMpaa;
+
+            KinopoiskAgeRating.SanitizeLegacyOfficialRating(dst, colorizeAgeRating);
 
             dst.CommunityRating = (float)src.RatingKinopoisk;
             if (dst.CommunityRating < 0.1)

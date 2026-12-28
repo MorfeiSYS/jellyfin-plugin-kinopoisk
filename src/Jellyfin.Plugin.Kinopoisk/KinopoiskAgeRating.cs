@@ -8,6 +8,7 @@ namespace Jellyfin.Plugin.Kinopoisk
     public static partial class KinopoiskAgeRating
     {
         private static readonly Regex DigitsRegex = DigitsPattern();
+        private static readonly Regex LegacyHtmlAgeRegex = LegacyHtmlAgePattern();
 
         public static bool TryParseRatingAgeLimits(string raw, out int age)
         {
@@ -53,11 +54,33 @@ namespace Jellyfin.Plugin.Kinopoisk
             return $"{marker} {label}";
         }
 
-        public static void ApplyAgeRating(BaseItem dst, string ratingAgeLimits, bool colorize)
+        public static bool IsLegacyHtmlOfficialRating(string officialRating)
         {
-            if (!TryParseRatingAgeLimits(ratingAgeLimits, out var age))
-                return;
+            if (string.IsNullOrWhiteSpace(officialRating))
+                return false;
 
+            return officialRating.Contains("kinopoisk-age-rating", StringComparison.OrdinalIgnoreCase)
+                || officialRating.Contains("<span", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool TryParseAgeFromLegacyOfficialRating(string officialRating, out int age)
+        {
+            age = 0;
+            if (string.IsNullOrWhiteSpace(officialRating))
+                return false;
+
+            var htmlMatch = LegacyHtmlAgeRegex.Match(officialRating);
+            if (htmlMatch.Success
+                && int.TryParse(htmlMatch.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out age))
+            {
+                return true;
+            }
+
+            return TryParseRatingAgeLimits(officialRating, out age);
+        }
+
+        public static void ApplyAgeFromParsed(BaseItem dst, int age, bool colorize)
+        {
             var label = FormatAgeRatingLabel(age);
             dst.CustomRating = label;
             dst.OfficialRating = colorize
@@ -65,8 +88,36 @@ namespace Jellyfin.Plugin.Kinopoisk
                 : label;
         }
 
+        public static void ApplyAgeRating(BaseItem dst, string ratingAgeLimits, bool colorize)
+        {
+            if (!TryParseRatingAgeLimits(ratingAgeLimits, out var age))
+                return;
+
+            ApplyAgeFromParsed(dst, age, colorize);
+        }
+
+        /// <summary>
+        /// Removes old HTML badges left in the library DB before emoji/plain ratings.
+        /// </summary>
+        public static void SanitizeLegacyOfficialRating(BaseItem dst, bool colorize)
+        {
+            if (dst is null || !IsLegacyHtmlOfficialRating(dst.OfficialRating))
+                return;
+
+            if (!TryParseAgeFromLegacyOfficialRating(dst.OfficialRating, out var age))
+            {
+                dst.OfficialRating = null;
+                return;
+            }
+
+            ApplyAgeFromParsed(dst, age, colorize);
+        }
+
         [GeneratedRegex(@"\d+")]
         private static partial Regex DigitsPattern();
+
+        [GeneratedRegex(@">(\d+)\+</span>", RegexOptions.IgnoreCase)]
+        private static partial Regex LegacyHtmlAgePattern();
     }
 
     public enum AgeRatingColorBucket

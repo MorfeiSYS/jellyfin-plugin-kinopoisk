@@ -59,5 +59,19 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
         {
             Assert.Equal(expected, KinopoiskAgeRating.ToColoredOfficialRatingLabel(age));
         }
+
+        [Fact]
+        public void SanitizeLegacyOfficialRating_ReplacesHtmlWithEmojiLabel()
+        {
+            var movie = new Movie
+            {
+                OfficialRating = "<span class=\"kinopoisk-age-rating kinopoisk-age-red\" style=\"background:#e74c3c;color:#ffffff\">18+</span>"
+            };
+
+            KinopoiskAgeRating.SanitizeLegacyOfficialRating(movie, colorize: true);
+
+            Assert.Equal("18+", movie.CustomRating);
+            Assert.Equal("\U0001F7E5 18+", movie.OfficialRating);
+        }
     }
 }
