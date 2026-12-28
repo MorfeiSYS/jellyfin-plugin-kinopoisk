@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.Kinopoisk.Configuration
         public string ApiToken { get; set; } = "85d30ae5-d875-4c5f-900d-8e37bb20625e";
 
         /// <summary>
-        /// Colorize age rating in Jellyfin web (HTML in OfficialRating; CustomRating stays plain N+).
+        /// Colored marker before N+ in OfficialRating (plain text; CustomRating stays plain N+).
         /// </summary>
         public bool ColorizeAgeRating { get; set; } = true;
 

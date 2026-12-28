@@ -37,18 +37,20 @@ namespace Jellyfin.Plugin.Kinopoisk
             return AgeRatingColorBucket.Red;
         }
 
-        public static string ToColoredOfficialRatingHtml(int age)
+        /// <summary>
+        /// Plain-text colored marker for Jellyfin list/grid views (HTML in OfficialRating is escaped there).
+        /// </summary>
+        public static string ToColoredOfficialRatingLabel(int age)
         {
             var label = FormatAgeRatingLabel(age);
-            var bucket = GetColorBucket(age);
-            var (background, foreground) = bucket switch
+            var marker = GetColorBucket(age) switch
             {
-                AgeRatingColorBucket.Green => ("#2ecc71", "#111111"),
-                AgeRatingColorBucket.Yellow => ("#f1c40f", "#111111"),
-                _ => ("#e74c3c", "#ffffff"),
+                AgeRatingColorBucket.Green => "\U0001F7E2",
+                AgeRatingColorBucket.Yellow => "\U0001F7E1",
+                _ => "\U0001F7E5",
             };
 
-            return $"<span class=\"kinopoisk-age-rating kinopoisk-age-{bucket.ToString().ToLowerInvariant()}\" style=\"background:{background};color:{foreground}\">{label}</span>";
+            return $"{marker} {label}";
         }
 
         public static void ApplyAgeRating(BaseItem dst, string ratingAgeLimits, bool colorize)
@@ -59,7 +61,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             var label = FormatAgeRatingLabel(age);
             dst.CustomRating = label;
             dst.OfficialRating = colorize
-                ? ToColoredOfficialRatingHtml(age)
+                ? ToColoredOfficialRatingLabel(age)
                 : label;
         }
 

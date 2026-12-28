@@ -41,15 +41,23 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
         }
 
         [Fact]
-        public void ApplyAgeRating_ColorMode_UsesHtmlOfficialRating()
+        public void ApplyAgeRating_ColorMode_UsesPlainTextColoredMarker()
         {
             var movie = new Movie();
             KinopoiskAgeRating.ApplyAgeRating(movie, "age18", colorize: true);
 
             Assert.Equal("18+", movie.CustomRating);
-            Assert.Contains("kinopoisk-age-red", movie.OfficialRating);
-            Assert.Contains("18+", movie.OfficialRating);
-            Assert.DoesNotContain("age18", movie.OfficialRating);
+            Assert.Equal("\U0001F7E5 18+", movie.OfficialRating);
+            Assert.DoesNotContain('<', movie.OfficialRating);
+        }
+
+        [Theory]
+        [InlineData(6, "\U0001F7E2 6+")]
+        [InlineData(12, "\U0001F7E1 12+")]
+        [InlineData(18, "\U0001F7E5 18+")]
+        public void ToColoredOfficialRatingLabel_UsesEmojiMarkers(int age, string expected)
+        {
+            Assert.Equal(expected, KinopoiskAgeRating.ToColoredOfficialRatingLabel(age));
         }
     }
 }
