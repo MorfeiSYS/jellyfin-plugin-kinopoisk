@@ -16,5 +16,13 @@ namespace Jellyfin.Plugin.Kinopoisk.Configuration
         /// HTTP(S) proxy URL for Kinopoisk API and images, e.g. http://127.0.0.1:8080.
         /// </summary>
         public string ProxyUrl { get; set; } = string.Empty;
+
+        public bool DownloadPrimaryImages { get; set; } = true;
+
+        public bool DownloadBackdropImages { get; set; } = true;
+
+        public bool DownloadThumbImages { get; set; } = true;
+
+        public bool DownloadBannerImages { get; set; } = true;
     }
 }

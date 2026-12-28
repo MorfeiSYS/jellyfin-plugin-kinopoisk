@@ -28,6 +28,34 @@
                         </label>
                         <div class="fieldDescription">0–6 — зелёный кружок, 7–16 — жёлтый, 17+ — красный (без HTML). Если в списке виден код &lt;span…&gt; — обновите плагин и выполните «Обновить метаданные» для библиотеки (заменить все метаданные).</div>
                     </div>
+                    <div class="verticalSection">
+                        <h3>Загружаемые изображения</h3>
+                        <div class="fieldDescription">Плагин будет запрашивать и предлагать только отмеченные типы. Например, можно оставить только головной постер и задник.</div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="DownloadPrimaryImages" name="DownloadPrimaryImages" type="checkbox" is="emby-checkbox" />
+                                <span>Головной (постер)</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="DownloadBackdropImages" name="DownloadBackdropImages" type="checkbox" is="emby-checkbox" />
+                                <span>Задник (фон)</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="DownloadThumbImages" name="DownloadThumbImages" type="checkbox" is="emby-checkbox" />
+                                <span>Эскиз</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="DownloadBannerImages" name="DownloadBannerImages" type="checkbox" is="emby-checkbox" />
+                                <span>Баннер</span>
+                            </label>
+                        </div>
+                    </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                             <span>Save</span>
@@ -50,6 +78,10 @@
                     $('#ApiToken').val(config.ApiToken).change();
                     $('#ProxyUrl').val(config.ProxyUrl || '').change();
                     $('#ColorizeAgeRating').prop('checked', config.ColorizeAgeRating !== false).change();
+                    $('#DownloadPrimaryImages').prop('checked', config.DownloadPrimaryImages !== false).change();
+                    $('#DownloadBackdropImages').prop('checked', config.DownloadBackdropImages !== false).change();
+                    $('#DownloadThumbImages').prop('checked', config.DownloadThumbImages !== false).change();
+                    $('#DownloadBannerImages').prop('checked', config.DownloadBannerImages !== false).change();
                     Dashboard.hideLoadingMsg();
                 });
             });
@@ -60,6 +92,10 @@
                     config.ApiToken = $('#ApiToken').val();
                     config.ProxyUrl = $('#ProxyUrl').val();
                     config.ColorizeAgeRating = $('#ColorizeAgeRating').prop('checked');
+                    config.DownloadPrimaryImages = $('#DownloadPrimaryImages').prop('checked');
+                    config.DownloadBackdropImages = $('#DownloadBackdropImages').prop('checked');
+                    config.DownloadThumbImages = $('#DownloadThumbImages').prop('checked');
+                    config.DownloadBannerImages = $('#DownloadBannerImages').prop('checked');
                     ApiClient.updatePluginConfiguration(KinopoiskPluginConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
                     });

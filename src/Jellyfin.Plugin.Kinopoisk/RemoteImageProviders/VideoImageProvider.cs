@@ -36,13 +36,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             => item is Movie || item is Series;
 
         public override IEnumerable<ImageType> GetSupportedImages(BaseItem item)
-            => new ImageType[]
-            {
-                ImageType.Primary,
-                ImageType.Backdrop,
-                ImageType.Thumb,
-                ImageType.Banner
-            };
+            => KinopoiskImageSelection.GetEnabledTypes();
 
         public override async Task<IEnumerable<RemoteImageInfo>> GetImages(BaseItem item, CancellationToken cancellationToken)
         {
@@ -50,28 +44,58 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             if (!resolveResult)
                 return Enumerable.Empty<RemoteImageInfo>();
 
+            var enabled = KinopoiskImageSelection.GetEnabledTypes();
+            if (enabled.Count == 0)
+                return Enumerable.Empty<RemoteImageInfo>();
+
+            var needPrimary = KinopoiskImageSelection.IsEnabled(ImageType.Primary);
+            var needBackdrop = KinopoiskImageSelection.IsEnabled(ImageType.Backdrop);
+            var needThumb = KinopoiskImageSelection.IsEnabled(ImageType.Thumb);
+            var needBanner = KinopoiskImageSelection.IsEnabled(ImageType.Banner);
+
             Film film = null;
-            try
+            if (needPrimary)
             {
-                film = await _apiClient.GetSingleFilm(kinopoiskId, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "Kinopoisk film request failed for {Id}", kinopoiskId);
+                try
+                {
+                    film = await _apiClient.GetSingleFilm(kinopoiskId, cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Kinopoisk film request failed for {Id}", kinopoiskId);
+                }
             }
 
-            var frames = await SafeGet(() => _apiClient.GetFrames(kinopoiskId, cancellationToken), "frames", kinopoiskId);
-            var posters = await GetAllImages(kinopoiskId, "POSTER", cancellationToken);
-            var stills = await GetAllImages(kinopoiskId, "STILL", cancellationToken);
-            var wallpapers = await GetAllImages(kinopoiskId, "WALLPAPER", cancellationToken);
-            var covers = await GetAllImages(kinopoiskId, "COVER", cancellationToken);
-            var fanArt = await GetAllImages(kinopoiskId, "FAN_ART", cancellationToken);
+            FilmFrameResponse frames = null;
+            if (needBackdrop || needThumb)
+                frames = await SafeGet(() => _apiClient.GetFrames(kinopoiskId, cancellationToken), "frames", kinopoiskId);
 
-            var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt).ToList();
+            var posters = needPrimary
+                ? await GetAllImages(kinopoiskId, "POSTER", cancellationToken)
+                : null;
+            var stills = needBackdrop
+                ? await GetAllImages(kinopoiskId, "STILL", cancellationToken)
+                : null;
+            var wallpapers = needBackdrop
+                ? await GetAllImages(kinopoiskId, "WALLPAPER", cancellationToken)
+                : null;
+            var fanArt = needBackdrop
+                ? await GetAllImages(kinopoiskId, "FAN_ART", cancellationToken)
+                : null;
+            var covers = needBanner
+                ? await GetAllImages(kinopoiskId, "COVER", cancellationToken)
+                : null;
+
+            var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt)
+                .Where(i => KinopoiskImageSelection.IsEnabled(i.Type))
+                .ToList();
+
             var postersOnly = images.Where(i => i.Type == ImageType.Primary);
             var others = images.Where(i => i.Type != ImageType.Primary);
             var filteredPosters = await FilterEmptyImages(postersOnly);
-            return filteredPosters.Concat(others);
+            var result = filteredPosters.Concat(others).ToList();
+            await FillImageDimensions(result, cancellationToken);
+            return result;
         }
 
         private async Task<FilmImagesResponse> GetAllImages(int kinopoiskId, string imageType, CancellationToken cancellationToken)

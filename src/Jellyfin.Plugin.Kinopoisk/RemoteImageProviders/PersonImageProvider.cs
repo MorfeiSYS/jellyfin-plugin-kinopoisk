@@ -39,8 +39,9 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
             var person = await _apiClient.GetPerson(kinopoiskId, cancellationToken);
 
-            var res = new[] { person.ToRemoteImageInfo() };
-            return await FilterEmptyImages(res);
+            var res = await FilterEmptyImages(new[] { person.ToRemoteImageInfo() });
+            await FillImageDimensions(res, cancellationToken);
+            return res;
         }
 
         public override IEnumerable<ImageType> GetSupportedImages(BaseItem item)

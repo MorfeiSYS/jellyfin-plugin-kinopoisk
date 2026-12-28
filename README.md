@@ -29,7 +29,7 @@ Fetches metadata from https://www.kinopoisk.ru/. This site is popular in the Rus
 На данный момент грузятся:
 - Рейтинг
 - Описание
-- Постеры, дополнительные обложки и задники (кадры, stills, обои, fan art)
+- Постеры, дополнительные обложки и задники (кадры, stills, обои, fan art); в параметрах плагина можно оставить только нужные типы, например головной и задник
 - Длительность, студии, дата премьеры
 - Актёры
 - Для сериалов: статус, год окончания, названия и описания серий
@@ -62,10 +62,10 @@ pwsh -File scripts/Build-PluginRelease.ps1
 **Порядок релиза (чтобы установка из каталога не падала):**
 
 1. `pwsh -File scripts/Build-PluginRelease.ps1 -NoPause`
-2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.7`).
+2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.8`).
 3. Если zip уже заливали вручную и MD5 другие:  
-   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.7.0 -NoPause`
-4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.7.0`
+   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.8.0 -NoPause`
+4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.8.0`
 5. Push `dist/manifest.json` в ветку `dev`, обновить каталог плагинов в Jellyfin.
 6. В каталоге должна появиться **новая** версия (Jellyfin не обновляет плагин, если номер версии не изменился).
 
@@ -76,7 +76,7 @@ pwsh -File scripts/Build-PluginRelease.ps1
 
 Параметры: `-Version`, `-SkipManifestUpdate`, `-SyncChecksumsFromRelease`, `-VerifyPublishedRelease`, `-SkipBuild`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-ReleaseTag`, `-Repository`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`.
 
-В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси.
+В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси и выбрать, какие типы изображений загружать (головной, задник, эскиз, баннер). В окне поиска изображений под каждой картинкой показывается размер в пикселях.
 
 На Linux/WSL: `scripts/build-release.sh` (те же параметры, что у `Build-PluginRelease.ps1`).
 

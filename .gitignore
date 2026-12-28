@@ -2,6 +2,7 @@ src/*/bin/*
 src/*/obj/*
 .devcontainer
 .DS_Store
+branding/
 
 # Finished plugin packages
 !dist/
