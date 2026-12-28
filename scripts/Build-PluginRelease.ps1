@@ -6,7 +6,10 @@ param(
     [string]$Configuration = 'Release',
     [string]$TargetAbi = '10.10.0',
     [string]$TargetAbiJellyfin12 = '12.0.0.0',
-    [switch]$UpdateManifest,
+    [switch]$SkipManifestUpdate,
+    [switch]$SyncChecksumsFromRelease,
+    [switch]$VerifyPublishedRelease,
+    [switch]$SkipBuild,
     [string]$SourceUrl,
     [string]$Changelog,
     [string]$Repository = 'MorfeiSYS/jellyfin-plugin-kinopoisk',
@@ -20,6 +23,39 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot 'lib/Manifest.ps1')
+
+function Invoke-ManifestChecksumMaintenance {
+    param(
+        [string]$ManifestPath,
+        [string]$PluginVersion,
+        [string]$DistDir,
+        [switch]$DoSyncFromRelease,
+        [switch]$DoVerifyPublished
+    )
+
+    if ($DoSyncFromRelease) {
+        Write-Host 'Syncing manifest checksums from published release URLs...'
+        Sync-ManifestChecksumsFromSourceUrls -ManifestPath $ManifestPath -PluginVersion $PluginVersion
+    }
+
+    if ($DoVerifyPublished) {
+        Write-Host 'Verifying manifest checksums against published release URLs...'
+        $ok = Test-ManifestChecksumsAgainstSourceUrls -ManifestPath $ManifestPath -PluginVersion $PluginVersion
+        if (-not $ok) {
+            throw @"
+Checksum mismatch: manifest does not match files at sourceUrl.
+1) Upload the zip files from '$DistDir' to GitHub Release, then run:
+   pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version $PluginVersion -NoPause
+2) Or run: pwsh -File scripts/Sync-ManifestChecksums.ps1 -PluginVersion $PluginVersion
+Then push dist/manifest.json to branch dev and refresh the plugin catalog in Jellyfin.
+"@
+        }
+    }
+    elseif (-not $DoSyncFromRelease) {
+        Write-Host 'Tip: after uploading zips to GitHub, sync remote MD5 with:'
+        Write-Host "  pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version $PluginVersion -NoPause"
+    }
+}
 
 try {
 
@@ -38,6 +74,19 @@ if (-not $Changelog) {
 
 if ([string]::IsNullOrWhiteSpace($ReleaseTag)) {
     $ReleaseTag = Get-DefaultGitHubReleaseTag -Version $Version
+}
+
+if ($SkipBuild) {
+    if (-not $SyncChecksumsFromRelease) {
+        throw '-SkipBuild requires -SyncChecksumsFromRelease (manifest-only sync from GitHub).'
+    }
+    Invoke-ManifestChecksumMaintenance `
+        -ManifestPath $manifestPath `
+        -PluginVersion $Version `
+        -DistDir $distDir `
+        -DoSyncFromRelease `
+        -DoVerifyPublished:$VerifyPublishedRelease
+    return
 }
 
 $buildTargets = @(
@@ -107,7 +156,7 @@ foreach ($target in $buildTargets) {
     Write-Host "Package ($($target.Tfm)): $zipPath"
     Write-Host "MD5: $hash"
 
-    if ($UpdateManifest) {
+    if (-not $SkipManifestUpdate) {
         $entrySourceUrl = Get-GitHubReleaseDownloadUrl -Repository $Repository -ReleaseTag $ReleaseTag -ZipFileName $zipName
         if ($SourceUrl -and $target.ZipSuffix -eq '' -and $buildTargets.Count -eq 1) {
             $entrySourceUrl = $SourceUrl
@@ -132,18 +181,30 @@ foreach ($target in $buildTargets) {
     }
 }
 
-if ($UpdateManifest -and $manifestEntries.Count -gt 0) {
+if (-not $SkipManifestUpdate -and $manifestEntries.Count -gt 0) {
     Update-JellyfinPluginManifestRelease `
         -ManifestPath $manifestPath `
         -Version $Version `
         -Entries @($manifestEntries) `
         -Owner $PluginOwner
 
+    Update-ManifestChecksumsFromLocalZips `
+        -ManifestPath $manifestPath `
+        -PluginVersion $Version `
+        -DistDir $distDir
+
     foreach ($entry in ($manifestEntries | Sort-Object { [System.Version]::Parse($_.targetAbi) } -Descending)) {
         $suffix = if ($entry.targetAbi.StartsWith('12.')) { '-jf12' } else { '' }
         $zip = Get-KinopoiskPluginZipFileName -Version $Version -ZipSuffix $suffix
         Write-Host "Manifest: targetAbi $($entry.targetAbi) -> $zip"
     }
+
+    Invoke-ManifestChecksumMaintenance `
+        -ManifestPath $manifestPath `
+        -PluginVersion $Version `
+        -DistDir $distDir `
+        -DoSyncFromRelease:$SyncChecksumsFromRelease `
+        -DoVerifyPublished:$VerifyPublishedRelease
 }
 
 $results

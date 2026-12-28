@@ -173,6 +173,106 @@ function Update-JellyfinPluginManifestRelease {
     Add-Content -LiteralPath $ManifestPath -Value '' -Encoding UTF8NoBOM
 }
 
+function Update-ManifestChecksumsFromLocalZips {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ManifestPath,
+        [Parameter(Mandatory = $true)]
+        [string]$PluginVersion,
+        [Parameter(Mandatory = $true)]
+        [string]$DistDir
+    )
+
+    if (-not (Test-Path -LiteralPath $ManifestPath)) {
+        throw "Manifest not found: $ManifestPath"
+    }
+    if (-not (Test-Path -LiteralPath $DistDir)) {
+        throw "Dist dir not found: $DistDir"
+    }
+
+    $root = @(Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 50)
+    if ($root.Count -lt 1) {
+        throw 'Manifest root must be a non-empty array'
+    }
+
+    $plugin = $root[0]
+    $timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $updated = 0
+
+    foreach ($entry in @($plugin.versions)) {
+        if ($entry.version -ne $PluginVersion) {
+            continue
+        }
+
+        $url = [string]$entry.sourceUrl
+        if ([string]::IsNullOrWhiteSpace($url)) {
+            continue
+        }
+
+        $zipName = [System.IO.Path]::GetFileName(($url -split '\?')[0])
+        $zipPath = Join-Path $DistDir $zipName
+        if (-not (Test-Path -LiteralPath $zipPath)) {
+            throw "Local zip not found for manifest entry: $zipPath"
+        }
+
+        $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm MD5).Hash.ToLower()
+        $entry.checksum = $hash
+        $entry.timestamp = $timestamp
+        Write-Host "local v$($entry.version) targetAbi $($entry.targetAbi) -> $hash ($zipName)"
+        $updated++
+    }
+
+    if ($updated -lt 1) {
+        throw "No manifest entries for version $PluginVersion"
+    }
+
+    $body = $plugin | ConvertTo-Json -Depth 50
+    "[$body]" | Set-Content -LiteralPath $ManifestPath -Encoding UTF8NoBOM -NoNewline
+    Add-Content -LiteralPath $ManifestPath -Value '' -Encoding UTF8NoBOM
+}
+
+function Test-ManifestChecksumsAgainstSourceUrls {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ManifestPath,
+        [string]$PluginVersion
+    )
+
+    $root = @(Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 50)
+    $entries = @($root[0].versions)
+    if ($PluginVersion) {
+        $entries = @($entries | Where-Object { $_.version -eq $PluginVersion })
+    }
+
+    $failed = $false
+    foreach ($entry in $entries) {
+        $url = [string]$entry.sourceUrl
+        $expected = [string]$entry.checksum
+        if ([string]::IsNullOrWhiteSpace($url) -or [string]::IsNullOrWhiteSpace($expected)) {
+            continue
+        }
+
+        $tmp = Join-Path $env:TEMP "kinopoisk-verify-$([guid]::NewGuid().ToString('N')).zip"
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+            $actual = (Get-FileHash -LiteralPath $tmp -Algorithm MD5).Hash.ToLower()
+            if ($actual -ne $expected.ToLower()) {
+                Write-Host "FAIL v$($entry.version) targetAbi $($entry.targetAbi): expected $expected actual $actual" -ForegroundColor Red
+                Write-Host "  $url"
+                $failed = $true
+            }
+            else {
+                Write-Host "OK v$($entry.version) targetAbi $($entry.targetAbi) $actual"
+            }
+        }
+        finally {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    return -not $failed
+}
+
 function Sync-ManifestChecksumsFromSourceUrls {
     param(
         [Parameter(Mandatory = $true)]

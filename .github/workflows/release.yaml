@@ -114,7 +114,6 @@ jobs:
           -NoPause \
           -Version "${VERSION}" \
           -TargetAbi "${{ env.TARGET_ABI }}" \
-          -UpdateManifest \
           -Repository "${{ github.repository }}" \
           -ReleaseTag "${RELEASE_TAG}"
         echo "RELEASE_FILENAME=jellyfin-plugin-kinopoisk_${VERSION}.zip" >> $GITHUB_ENV
@@ -129,6 +128,9 @@ jobs:
         files: |
           ${{ env.DIST_ARCHIVES_PATH }}/jellyfin-plugin-kinopoisk_${{ env.VERSION }}.zip
           ${{ env.RELEASE_FILE_JF12 }}
+
+    - name: Verify manifest checksums match release assets
+      run: pwsh -NoProfile -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion "${{ env.VERSION }}"
 
     - name: Commit and push changes
       run: |

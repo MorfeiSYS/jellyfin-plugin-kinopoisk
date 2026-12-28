@@ -42,7 +42,8 @@ Fetches metadata from https://www.kinopoisk.ru/. This site is popular in the Rus
 Версия берётся из верхней секции [CHANGELOG.md](CHANGELOG.md) (или параметр `-Version`).
 
 ```powershell
-pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
+pwsh -File scripts/Build-PluginRelease.ps1
+# manifest обновляется по умолчанию (отключить: -SkipManifestUpdate)
 ```
 
 Создаются два архива для разных версий Jellyfin:
@@ -52,27 +53,27 @@ pwsh -File scripts/Build-PluginRelease.ps1 -UpdateManifest
 | `jellyfin-plugin-kinopoisk_<версия>.zip` | 10.10 – 11.x (net9.0) | `10.10.0` |
 | `jellyfin-plugin-kinopoisk_<версия>-jf12.zip` | 12.x, в т.ч. 12.4 (net10.0) | `12.0.0.0` |
 
-При `-UpdateManifest` в `dist/manifest.json` для одной версии плагина добавляются **две** записи с общим `version`, но разными `targetAbi` и `sourceUrl`. Jellyfin при установке/обновлении оставляет только записи, у которых `targetAbi` не выше версии сервера; при нескольких подходящих записях с одинаковым `version` берётся **первая** в списке — поэтому в manifest сначала идёт сборка для 12.x (`-jf12.zip`), затем для &lt; 12 (обычный zip).
+Скрипт сборки по умолчанию пишет MD5 собранных zip в `dist/manifest.json` (две записи на версию: `targetAbi` 12.x и 10.10). Jellyfin при установке оставляет только подходящие по `targetAbi` записи; при одинаковом `version` берётся **первая** — сначала `-jf12.zip`, затем обычный zip.
+
+**Порядок релиза (чтобы установка из каталога не падала):**
+
+1. `pwsh -File scripts/Build-PluginRelease.ps1 -NoPause`
+2. Загрузить **оба** файла из `dist/kinopoisk/` в GitHub Release (тег, например `10.10.5`).
+3. Если zip уже заливали вручную и MD5 другие:  
+   `pwsh -File scripts/Build-PluginRelease.ps1 -SkipBuild -SyncChecksumsFromRelease -Version 10.10.5.0 -NoPause`
+4. Проверка: `pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.5.0`
+5. Push `dist/manifest.json` в ветку `dev`, обновить каталог плагинов в Jellyfin.
 
 | Jellyfin на сервере | Скачивается |
 |---------------------|-------------|
 | 10.10 – 11.x | `jellyfin-plugin-kinopoisk_<версия>.zip` (`targetAbi` **10.10.0**) |
 | 12.0 и выше | `jellyfin-plugin-kinopoisk_<версия>-jf12.zip` (`targetAbi` **12.0.0.0**) |
 
-Параметры: `-Version`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-ReleaseTag`, `-Repository`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`. По умолчанию `-Repository MorfeiSYS/jellyfin-plugin-kinopoisk`; тег GitHub Release для `10.10.5.0` — `10.10.5` (без префикса `v`).
+Параметры: `-Version`, `-SkipManifestUpdate`, `-SyncChecksumsFromRelease`, `-VerifyPublishedRelease`, `-SkipBuild`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-ReleaseTag`, `-Repository`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`.
 
 В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси.
 
-На Linux/WSL: `scripts/build-release.sh -UpdateManifest`.
-
-После сборки в релиз на GitHub нужно загружать **те же** файлы из `dist/kinopoisk/`, что использовались при `-UpdateManifest` — иначе Jellyfin откажется ставить плагин из‑за несовпадения `checksum` (MD5). Если zip в релизе уже заменили, выполните:
-
-```powershell
-pwsh -File scripts/Sync-ManifestChecksums.ps1 -PluginVersion 10.10.5.0
-pwsh -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion 10.10.5.0
-```
-
-и запушьте обновлённый `dist/manifest.json` в ветку `dev`.
+На Linux/WSL: `scripts/build-release.sh` (те же параметры, что у `Build-PluginRelease.ps1`).
 
 ## Поддержать автора
 

@@ -89,8 +89,7 @@
             "args": [
                 "-NoProfile",
                 "-File",
-                "${workspaceFolder:workspace}/scripts/Build-PluginRelease.ps1",
-                "-UpdateManifest"
+                "${workspaceFolder:workspace}/scripts/Build-PluginRelease.ps1"
             ],
             "options": {
                 "cwd": "${workspaceFolder:workspace}/"

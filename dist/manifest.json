@@ -9,19 +9,19 @@
   "versions": [
     {
       "version": "10.10.5.0",
-      "checksum": "3667a7bd79718e37ae9b1f9a5adbdc02",
-      "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина",
+      "checksum": "bf8d5b3a3c61d4f1dfc9cda5c6b52e47",
+      "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина\n- Каталог обновлений: [manifest на ветке `dev`](https://raw.githubusercontent.com/MorfeiSYS/jellyfin-plugin-kinopoisk/dev/dist/manifest.json), [релизы MorfeiSYS](https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases)\n- Исправлены MD5 в manifest для архивов релиза `10.10.5` (должны совпадать с загруженными на GitHub zip); `Sync-ManifestChecksums.ps1`, синхронизация `-SyncChecksumsFromRelease` в `Build-PluginRelease.ps1` (manifest по умолчанию)\n- Цветной возрастной рейтинг: маркер 🟢/🟡/🔴 + `N+` вместо HTML (корректно в списках Jellyfin)",
       "targetAbi": "12.0.0.0",
       "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.5/jellyfin-plugin-kinopoisk_10.10.5.0-jf12.zip",
-      "timestamp": "2026-12-28T14:36:23Z"
+      "timestamp": "2026-12-28T15:49:06Z"
     },
     {
       "version": "10.10.5.0",
-      "checksum": "8adc4149b19240b21369e156dfdfa64a",
-      "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина",
+      "checksum": "a0a7f134867134379967e7f31f9cdc24",
+      "changelog": "- Совместимость с Jellyfin 12.4 (сборка net10.0, `targetAbi` 12.0.0.0) и серверов от 10.10 (net9.0)\n- Настройка HTTP(S)-прокси для API и постеров\n- Ссылка на донат в параметрах плагина\n- Каталог обновлений: [manifest на ветке `dev`](https://raw.githubusercontent.com/MorfeiSYS/jellyfin-plugin-kinopoisk/dev/dist/manifest.json), [релизы MorfeiSYS](https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases)\n- Исправлены MD5 в manifest для архивов релиза `10.10.5` (должны совпадать с загруженными на GitHub zip); `Sync-ManifestChecksums.ps1`, синхронизация `-SyncChecksumsFromRelease` в `Build-PluginRelease.ps1` (manifest по умолчанию)\n- Цветной возрастной рейтинг: маркер 🟢/🟡/🔴 + `N+` вместо HTML (корректно в списках Jellyfin)",
       "targetAbi": "10.10.0",
       "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.5/jellyfin-plugin-kinopoisk_10.10.5.0.zip",
-      "timestamp": "2026-12-28T14:36:23Z"
+      "timestamp": "2026-12-28T15:49:06Z"
     },
     {
       "version": "10.10.4.0",
@@ -259,4 +259,3 @@
     }
   ]
 }]
-
