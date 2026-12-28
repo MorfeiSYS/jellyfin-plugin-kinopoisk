@@ -130,6 +130,8 @@ function Update-JellyfinPluginManifest {
         -Entries @($entry)
 }
 
+$script:DefaultPluginOwner = 'LinFor & skrashevich & Morfei_SYS'
+
 function Update-JellyfinPluginManifestRelease {
     param(
         [Parameter(Mandatory = $true)]
@@ -137,7 +139,8 @@ function Update-JellyfinPluginManifestRelease {
         [Parameter(Mandatory = $true)]
         [string]$Version,
         [Parameter(Mandatory = $true)]
-        [array]$Entries
+        [array]$Entries,
+        [string]$Owner = $script:DefaultPluginOwner
     )
 
     if (-not (Test-Path -LiteralPath $ManifestPath)) {
@@ -159,6 +162,9 @@ function Update-JellyfinPluginManifestRelease {
     }
 
     $plugin = $root[0]
+    if (-not [string]::IsNullOrWhiteSpace($Owner)) {
+        $plugin.owner = $Owner
+    }
     $remaining = @($plugin.versions | Where-Object { $_.version -ne $Version })
     $plugin.versions = @($sortedEntries) + $remaining
 

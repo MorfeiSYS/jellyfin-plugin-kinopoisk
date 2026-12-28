@@ -10,6 +10,7 @@ param(
     [string]$SourceUrl,
     [string]$Changelog,
     [string]$Repository = 'MorfeiSYS/jellyfin-plugin-kinopoisk',
+    [string]$PluginOwner = 'LinFor & skrashevich & Morfei_SYS',
     [string]$ReleaseTag,
     [string]$RepositoryRoot = $(Resolve-Path (Join-Path $PSScriptRoot '..')),
     [switch]$NoPause
@@ -135,7 +136,8 @@ if ($UpdateManifest -and $manifestEntries.Count -gt 0) {
     Update-JellyfinPluginManifestRelease `
         -ManifestPath $manifestPath `
         -Version $Version `
-        -Entries @($manifestEntries)
+        -Entries @($manifestEntries) `
+        -Owner $PluginOwner
 
     foreach ($entry in ($manifestEntries | Sort-Object { [System.Version]::Parse($_.targetAbi) } -Descending)) {
         $suffix = if ($entry.targetAbi.StartsWith('12.')) { '-jf12' } else { '' }
