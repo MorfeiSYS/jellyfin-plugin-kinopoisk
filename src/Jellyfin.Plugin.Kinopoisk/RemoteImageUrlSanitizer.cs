@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Jellyfin.Plugin.Kinopoisk
@@ -10,34 +11,38 @@ namespace Jellyfin.Plugin.Kinopoisk
 
         public RemoteImageUrlSanitizer(HttpClient httpClient)
         {
-            _httpClient = httpClient ?? throw new System.ArgumentNullException(nameof(httpClient));
+            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         }
 
-        public async Task<string> SanitizeRemoteImageUrl(string url)
+        public async Task<string> SanitizeRemoteImageUrl(string url, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrEmpty(url))
+            if (!RemoteUrlGuard.TryNormalizeImageUrl(url, out var normalized))
                 return null;
 
-            var currentUrl = url;
-            while (!currentUrl.Contains("no-poster"))
+            if (normalized.Contains("no-poster", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, currentUrl);
-                using var response = await _httpClient.SendAsync(
-                    request,
-                    HttpCompletionOption.ResponseHeadersRead);
+                using var response = await SafeRemoteHttp.GetAsync(
+                    _httpClient,
+                    normalized,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken).ConfigureAwait(false);
 
                 if ((int)response.StatusCode <= 299)
-                    return currentUrl;
-                else if (response.Headers.Location != null)
-                {
-                    currentUrl = response.Headers.Location.ToString();
-                    continue;
-                }
-                else
-                    throw new InvalidOperationException($"Unexpected answer HTTP {response.StatusCode}");
-            }
+                    return response.RequestMessage?.RequestUri?.AbsoluteUri ?? normalized;
 
-            return null;
+                return null;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

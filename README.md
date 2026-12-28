@@ -76,7 +76,7 @@ pwsh -File scripts/Build-PluginRelease.ps1
 
 Параметры: `-Version`, `-SkipManifestUpdate`, `-SyncChecksumsFromRelease`, `-VerifyPublishedRelease`, `-SkipBuild`, `-TargetAbi`, `-TargetAbiJellyfin12`, `-ReleaseTag`, `-Repository`, `-SourceUrl`, `-Changelog`, `-Configuration`, `-NoPause`.
 
-В параметрах плагина можно указать **Proxy URL** для доступа к API через прокси и выбрать, какие типы изображений загружать (головной, задник, эскиз, баннер). В окне поиска изображений под каждой картинкой показывается размер в пикселях.
+В параметрах плагина можно указать **Proxy URL** (`http://` или `https://`) для доступа к API через прокси и выбрать, какие типы изображений загружать (головной, задник, эскиз, баннер). В окне поиска изображений под каждой картинкой показывается размер в пикселях. Плагин скачивает картинки только с хостов КиноПоиска и Яндекса.
 
 На Linux/WSL: `scripts/build-release.sh` (те же параметры, что у `Build-PluginRelease.ps1`).
 

@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.Kinopoisk
 
             var res = new RemoteSearchResult() {
                 Name = src.GetLocalName(),
-                ImageUrl = src.PosterUrl,
+                ImageUrl = AllowedImageUrl(src.PosterUrl),
                 PremiereDate = src.GetPremiereDate(),
                 Overview = src.Description,
                 SearchProviderName = Constants.ProviderName
@@ -51,7 +51,7 @@ namespace Jellyfin.Plugin.Kinopoisk
 
                 var res = new RemoteSearchResult() {
                     Name = src.GetLocalName(),
-                    ImageUrl = src.PosterUrl,
+                    ImageUrl = AllowedImageUrl(src.PosterUrl),
                     PremiereDate = src.GetPremiereDate(),
                     Overview = src.Description,
                     SearchProviderName = Constants.ProviderName
@@ -244,6 +244,7 @@ namespace Jellyfin.Plugin.Kinopoisk
 
             void Add(ImageType type, string url)
             {
+                url = AllowedImageUrl(url);
                 if (string.IsNullOrWhiteSpace(url) || url.Contains("no-poster", StringComparison.OrdinalIgnoreCase))
                     return;
                 if (!seen.Add($"{type}|{url}"))
@@ -325,32 +326,96 @@ namespace Jellyfin.Plugin.Kinopoisk
             if (src is null || !VideoResponse_itemsSite.YOUTUBE.Equals(src.Site))
                 return null;
 
+            var url = src.Url.SanitizeYoutubeLink();
+            if (string.IsNullOrEmpty(url))
+                return null;
+
             return new MediaUrl
             {
                 Name = src.Name,
-                Url = src.Url.SanitizeYoutubeLink()
+                Url = url
             };
         }
 
         public static string SanitizeYoutubeLink(this string src)
         {
             // Jellyfin web currently recognizes only https://www.youtube.com/watch?v=xxx links
-            return src
-                .Replace("http://", "https://")
-                .Replace("https://youtu.be/", "https://www.youtube.com/watch?v=")
-                .Replace("https://www.youtube.com/v/", "https://www.youtube.com/watch?v=");
+            if (!RemoteUrlGuard.TryCreateHttpUri(src, out var uri))
+                return null;
+
+            var host = uri.Host.TrimEnd('.').ToLowerInvariant();
+            string videoId = null;
+            if (host == "youtu.be")
+            {
+                videoId = uri.AbsolutePath.Trim('/').Split('/')[0];
+            }
+            else if (host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" || host == "youtube-nocookie.com" || host == "www.youtube-nocookie.com")
+            {
+                videoId = ReadQueryValue(uri.Query, "v");
+                if (string.IsNullOrEmpty(videoId))
+                {
+                    var parts = uri.AbsolutePath.Trim('/').Split('/');
+                    if (parts.Length >= 2 && (parts[0] == "embed" || parts[0] == "v" || parts[0] == "shorts"))
+                        videoId = parts[1];
+                }
+            }
+
+            if (string.IsNullOrEmpty(videoId))
+                return null;
+
+            var amp = videoId.IndexOf('&');
+            if (amp >= 0)
+                videoId = videoId.Substring(0, amp);
+
+            if (!IsYoutubeVideoId(videoId))
+                return null;
+
+            return "https://www.youtube.com/watch?v=" + videoId;
         }
 
         public static RemoteImageInfo ToRemoteImageInfo(this PersonResponse src)
         {
-            if (src is null || string.IsNullOrEmpty(src.PosterUrl))
+            var url = AllowedImageUrl(src?.PosterUrl);
+            if (src is null || string.IsNullOrEmpty(url))
                 return null;
 
             return new RemoteImageInfo(){
                 Type = ImageType.Primary,
-                Url = src.PosterUrl,
+                Url = url,
                 ProviderName = Constants.ProviderName
             };
+        }
+
+        private static string AllowedImageUrl(string url)
+            => RemoteUrlGuard.TryNormalizeImageUrl(url, out var normalized) ? normalized : null;
+
+        private static string ReadQueryValue(string query, string key)
+        {
+            if (string.IsNullOrEmpty(query))
+                return null;
+
+            foreach (var part in query.TrimStart('?').Split('&'))
+            {
+                var pair = part.Split(new[] { '=' }, 2);
+                if (pair.Length == 2 && string.Equals(pair[0], key, StringComparison.OrdinalIgnoreCase))
+                    return Uri.UnescapeDataString(pair[1]);
+            }
+
+            return null;
+        }
+
+        private static bool IsYoutubeVideoId(string videoId)
+        {
+            if (string.IsNullOrEmpty(videoId) || videoId.Length < 6 || videoId.Length > 20)
+                return false;
+
+            foreach (var ch in videoId)
+            {
+                if (!(char.IsLetterOrDigit(ch) || ch == '-' || ch == '_'))
+                    return false;
+            }
+
+            return true;
         }
 
         public static PersonInfo ToPersonInfo(this StaffResponse src)
@@ -361,7 +426,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             var res = new PersonInfo()
             {
                 Name = src.NameRu,
-                ImageUrl = src.PosterUrl,
+                ImageUrl = AllowedImageUrl(src.PosterUrl),
                 Role = src.ProfessionText ?? null,
                 Type = src.ProfessionKey.ToPersonType()
             };

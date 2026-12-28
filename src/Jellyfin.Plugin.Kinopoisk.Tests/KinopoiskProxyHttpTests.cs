@@ -23,5 +23,16 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
             Assert.Null(handler.Proxy);
             Assert.False(handler.AllowAutoRedirect);
         }
+
+        [Theory]
+        [InlineData("file:///tmp/proxy")]
+        [InlineData("ftp://127.0.0.1:21")]
+        [InlineData("javascript:alert(1)")]
+        public void CreateHandler_IgnoresNonHttpProxy(string proxyUrl)
+        {
+            var handler = KinopoiskProxyHttp.CreateHandler(proxyUrl, allowAutoRedirect: false);
+
+            Assert.Null(handler.Proxy);
+        }
     }
 }

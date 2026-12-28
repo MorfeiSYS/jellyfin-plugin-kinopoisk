@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -7,8 +8,18 @@ using Xunit;
 
 namespace Jellyfin.Plugin.Kinopoisk.Tests
 {
-    public class RemoteImageUrlSanitizerTests
+    public class RemoteImageUrlSanitizerTests : IDisposable
     {
+        public RemoteImageUrlSanitizerTests()
+        {
+            RemoteUrlGuard.RemoteTargetChecker = (_, _) => Task.FromResult(true);
+        }
+
+        public void Dispose()
+        {
+            RemoteUrlGuard.RemoteTargetChecker = null;
+        }
+
         [Fact]
         public async Task SanitizeRemoteImageUrlDisposesRequestAndResponse()
         {
@@ -18,15 +29,43 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
 
             var result = await sanitizer.SanitizeRemoteImageUrl(
-                "https://example.com/image.jpg");
+                "https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg");
 
-            Assert.Equal("https://example.com/image.jpg", result);
+            Assert.Equal("https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg", result);
             Assert.True(handler.RequestContent.IsDisposed);
             Assert.True(handler.ResponseContent.IsDisposed);
         }
 
+        [Fact]
+        public async Task SanitizeRemoteImageUrlRejectsUnknownHost()
+        {
+            using var handler = new TrackingHandler();
+            using var httpClient = new HttpClient(handler);
+            var sanitizer = new RemoteImageUrlSanitizer(httpClient);
+
+            var result = await sanitizer.SanitizeRemoteImageUrl("https://example.com/image.jpg");
+
+            Assert.Null(result);
+            Assert.False(handler.WasCalled);
+        }
+
+        [Fact]
+        public async Task SanitizeRemoteImageUrlRejectsRedirectToInternalHost()
+        {
+            using var handler = new RedirectHandler("http://127.0.0.1/secret");
+            using var httpClient = new HttpClient(handler);
+            var sanitizer = new RemoteImageUrlSanitizer(httpClient);
+
+            var result = await sanitizer.SanitizeRemoteImageUrl(
+                "https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg");
+
+            Assert.Null(result);
+        }
+
         private sealed class TrackingHandler : HttpMessageHandler
         {
+            public bool WasCalled { get; private set; }
+
             public TrackingContent RequestContent { get; } = new TrackingContent();
 
             public TrackingContent ResponseContent { get; } = new TrackingContent();
@@ -35,13 +74,34 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
                 HttpRequestMessage request,
                 CancellationToken cancellationToken)
             {
+                WasCalled = true;
                 request.Content = RequestContent;
 
                 return Task.FromResult(
                     new HttpResponseMessage(HttpStatusCode.OK)
                     {
-                        Content = ResponseContent
+                        Content = ResponseContent,
+                        RequestMessage = request
                     });
+            }
+        }
+
+        private sealed class RedirectHandler : HttpMessageHandler
+        {
+            private readonly string _location;
+
+            public RedirectHandler(string location)
+            {
+                _location = location;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken)
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.Found);
+                response.Headers.Location = new Uri(_location);
+                return Task.FromResult(response);
             }
         }
 

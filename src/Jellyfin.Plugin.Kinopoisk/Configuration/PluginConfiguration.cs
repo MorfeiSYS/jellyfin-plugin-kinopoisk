@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.Kinopoisk.Configuration
         public bool ColorizeAgeRating { get; set; } = true;
 
         /// <summary>
-        /// HTTP(S) proxy URL for Kinopoisk API and images, e.g. http://127.0.0.1:8080.
+        /// HTTP(S) proxy URL for Kinopoisk API and images, e.g. http://127.0.0.1:8080. Other schemes are ignored.
         /// </summary>
         public string ProxyUrl { get; set; } = string.Empty;
 

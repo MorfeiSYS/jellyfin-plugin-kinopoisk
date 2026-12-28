@@ -28,19 +28,27 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
         public async Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken)
         {
-            return await _httpClientFactory.CreateClient(Constants.HttpClientMetadata).GetAsync(url, cancellationToken);
+            var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
+            return await SafeRemoteHttp.GetAsync(
+                httpClient,
+                url,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
         }
 
         public abstract Task<IEnumerable<RemoteImageInfo>> GetImages(BaseItem item, CancellationToken cancellationToken);
 
         public abstract IEnumerable<ImageType> GetSupportedImages(BaseItem item);
 
-        protected async Task<IEnumerable<RemoteImageInfo>> FilterEmptyImages(IEnumerable<RemoteImageInfo> images)
+        protected async Task<IEnumerable<RemoteImageInfo>> FilterEmptyImages(IEnumerable<RemoteImageInfo> images, CancellationToken cancellationToken = default)
         {
             using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
             var res = await Task.WhenAll(images.Select(async i => {
-                var sanitizedUrl = await sanitizer.SanitizeRemoteImageUrl(i.Url);
+                if (i is null)
+                    return null;
+
+                var sanitizedUrl = await sanitizer.SanitizeRemoteImageUrl(i.Url, cancellationToken);
                 if (string.IsNullOrEmpty(sanitizedUrl))
                     return null;
 
@@ -59,7 +67,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                 return;
 
             using var limiter = new SemaphoreSlim(6);
-            using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientMetadata);
+            using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             await Task.WhenAll(list.Select(async image =>
             {
                 await limiter.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -81,12 +89,12 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, image.Url);
-                request.Headers.Range = new RangeHeaderValue(0, 65535);
-                using var response = await httpClient.SendAsync(
-                    request,
+                using var response = await SafeRemoteHttp.GetAsync(
+                    httpClient,
+                    image.Url,
                     HttpCompletionOption.ResponseHeadersRead,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken,
+                    request => request.Headers.Range = new RangeHeaderValue(0, 65535)).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                     return;
 

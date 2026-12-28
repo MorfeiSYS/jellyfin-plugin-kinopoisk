@@ -4,6 +4,6 @@ namespace KinopoiskUnofficialInfo.ApiClient
 {
     public interface IKinopoiskHttpClientFactory
     {
-        HttpClient CreateKinopoiskApiClient(bool allowAutoRedirect = true);
+        HttpClient CreateKinopoiskApiClient(bool allowAutoRedirect = false);
     }
 }

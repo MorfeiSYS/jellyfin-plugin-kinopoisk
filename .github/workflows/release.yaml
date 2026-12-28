@@ -14,11 +14,12 @@ on:
 env:
   DIST_ARCHIVES_PATH: dist/kinopoisk
   MANIFEST_FILE: dist/manifest.json
-  TARGET_ABI: ${{ github.event.inputs.target_abi || '10.10.0' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
     - name: Checkout code
@@ -33,21 +34,22 @@ jobs:
 
     - name: Determine version
       id: version
+      env:
+        INPUT_VERSION: ${{ github.event.inputs.version }}
+        INPUT_TARGET_ABI: ${{ github.event.inputs.target_abi }}
       run: |
         VERSION=""
-        if [ -n "${{ github.event.inputs.version }}" ]; then
-          VERSION="${{ github.event.inputs.version }}"
-        elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+        if [ -n "$INPUT_VERSION" ]; then
+          VERSION="$INPUT_VERSION"
+        elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
           VERSION="${GITHUB_REF#refs/tags/v}"
         else
-          # Пытаемся получить версию из CHANGELOG.md
           if [ -f CHANGELOG.md ]; then
             CHANGELOG_VERSION=$(grep -E '^## \[' CHANGELOG.md | grep -v '## \[Unreleased\]' | head -1 | sed -E 's/^## \[v?([^]]+)\].*/\1/')
             if [ -n "$CHANGELOG_VERSION" ]; then
               VERSION=$CHANGELOG_VERSION
             fi
           fi
-          # Если не нашли версию в CHANGELOG.md, пробуем git
           if [ -z "$VERSION" ]; then
             GIT_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
             if [ -n "$GIT_TAG" ]; then
@@ -61,6 +63,17 @@ jobs:
           exit 1
         fi
 
+        if ! echo "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$'; then
+          echo "Некорректная версия: $VERSION"
+          exit 1
+        fi
+
+        TARGET_ABI="${INPUT_TARGET_ABI:-10.10.0}"
+        if ! echo "$TARGET_ABI" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$'; then
+          echo "Некорректный targetAbi: $TARGET_ABI"
+          exit 1
+        fi
+
         if echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.0$'; then
           RELEASE_TAG=$(echo "$VERSION" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)\.0$/\1/')
         else
@@ -68,6 +81,7 @@ jobs:
         fi
 
         echo "VERSION=$VERSION" >> $GITHUB_ENV
+        echo "TARGET_ABI=$TARGET_ABI" >> $GITHUB_ENV
         echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
         echo "version=$VERSION" >> $GITHUB_OUTPUT
 
@@ -75,25 +89,19 @@ jobs:
       id: changelog
       run: |
         if [ -f CHANGELOG.md ]; then
-          # Ищем номер строки с нашей версией
-          LINE_NUM=$(grep -n "## \\[${{ env.VERSION }}\\]" CHANGELOG.md | cut -d: -f1)
-          
+          LINE_NUM=$(grep -n "## \\[${VERSION}\\]" CHANGELOG.md | cut -d: -f1)
+
           if [ -n "$LINE_NUM" ]; then
-            # Извлекаем контент от следующей строки до следующего заголовка ## [
             NEXT_HEADER_LINE=$(tail -n +$((LINE_NUM+1)) CHANGELOG.md | grep -n "## \\[" | head -1 | cut -d: -f1)
-            
+
             if [ -n "$NEXT_HEADER_LINE" ]; then
-              # Есть следующий заголовок - извлекаем до него
               CHANGELOG=$(tail -n +$((LINE_NUM+1)) CHANGELOG.md | head -n $((NEXT_HEADER_LINE-1)))
             else
-              # Нет следующего заголовка - извлекаем до конца файла
               CHANGELOG=$(tail -n +$((LINE_NUM+1)) CHANGELOG.md)
             fi
-            
-            # Удаляем пустые строки в начале и конце
+
             CHANGELOG=$(echo "$CHANGELOG" | sed -e '1s/^[[:space:]]*//' -e '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
-            
-            # Если остались только пустые строки
+
             if [ -z "$(echo "$CHANGELOG" | tr -d '[:space:]')" ]; then
               CHANGELOG="New release"
             fi
@@ -103,18 +111,20 @@ jobs:
         else
           CHANGELOG="New release"
         fi
-        
+
         echo "changelog<<EOF" >> $GITHUB_OUTPUT
         echo "$CHANGELOG" >> $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
 
     - name: Build plugin package and update manifest
+      env:
+        REPOSITORY: ${{ github.repository }}
       run: |
         pwsh -NoProfile -File scripts/Build-PluginRelease.ps1 \
           -NoPause \
           -Version "${VERSION}" \
-          -TargetAbi "${{ env.TARGET_ABI }}" \
-          -Repository "${{ github.repository }}" \
+          -TargetAbi "${TARGET_ABI}" \
+          -Repository "${REPOSITORY}" \
           -ReleaseTag "${RELEASE_TAG}"
         echo "RELEASE_FILENAME=jellyfin-plugin-kinopoisk_${VERSION}.zip" >> $GITHUB_ENV
         echo "RELEASE_FILE_JF12=${DIST_ARCHIVES_PATH}/jellyfin-plugin-kinopoisk_${VERSION}-jf12.zip" >> $GITHUB_ENV
@@ -130,30 +140,23 @@ jobs:
           ${{ env.RELEASE_FILE_JF12 }}
 
     - name: Verify manifest checksums match release assets
-      run: pwsh -NoProfile -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion "${{ env.VERSION }}"
+      run: pwsh -NoProfile -File scripts/Verify-ManifestChecksums.ps1 -PluginVersion "${VERSION}"
 
     - name: Commit and push changes
       run: |
-        # Настраиваем git
         git config user.email "github-actions[bot]@users.noreply.github.com"
         git config user.name "github-actions[bot]"
-        
-        # Получаем имя текущей ветки
+
         CURRENT_BRANCH=${GITHUB_REF#refs/heads/}
         echo "Текущая ветка: $CURRENT_BRANCH"
-        
-        # Проверяем, есть ли изменения в манифесте или архиве
+
         if git diff --quiet HEAD -- "${MANIFEST_FILE}"; then
           echo "ℹ️ Нет изменений для коммита"
         else
-          # Добавляем измененные файлы
           git add "${MANIFEST_FILE}"
-          
-          # Создаем коммит с [skip ci], чтобы не запускать workflow снова
-          git commit -m "Added to manifest version ${{ env.VERSION }} [skip ci]"
+          git commit -m "Added to manifest version ${VERSION} [skip ci]"
           echo "✅ Изменения закоммичены"
-          
-          # Пушим изменения в текущую ветку
+
           git push origin HEAD:$CURRENT_BRANCH
           echo "✅ Изменения запущены в ветку $CURRENT_BRANCH"
         fi

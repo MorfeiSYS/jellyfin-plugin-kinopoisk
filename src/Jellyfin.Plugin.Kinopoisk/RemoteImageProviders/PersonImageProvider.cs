@@ -39,7 +39,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
             var person = await _apiClient.GetPerson(kinopoiskId, cancellationToken);
 
-            var res = await FilterEmptyImages(new[] { person.ToRemoteImageInfo() });
+            var res = await FilterEmptyImages(new[] { person.ToRemoteImageInfo() }, cancellationToken);
             await FillImageDimensions(res, cancellationToken);
             return res;
         }

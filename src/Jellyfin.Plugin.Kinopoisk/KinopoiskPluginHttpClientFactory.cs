@@ -6,7 +6,7 @@ namespace Jellyfin.Plugin.Kinopoisk
 {
     public class KinopoiskPluginHttpClientFactory : IKinopoiskHttpClientFactory
     {
-        public HttpClient CreateKinopoiskApiClient(bool allowAutoRedirect = true)
+        public HttpClient CreateKinopoiskApiClient(bool allowAutoRedirect = false)
         {
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
             var handler = KinopoiskProxyHttp.CreateHandler(config.ProxyUrl, allowAutoRedirect);

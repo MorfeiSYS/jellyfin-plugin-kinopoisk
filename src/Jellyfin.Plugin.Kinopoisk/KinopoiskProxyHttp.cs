@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.Kinopoisk
                 AllowAutoRedirect = allowAutoRedirect
             };
 
-            if (!string.IsNullOrWhiteSpace(proxyUrl) &&
+            if (RemoteUrlGuard.IsAllowedProxyUrl(proxyUrl) &&
                 Uri.TryCreate(proxyUrl.Trim(), UriKind.Absolute, out var proxyUri))
             {
                 handler.Proxy = new WebProxy(proxyUri);

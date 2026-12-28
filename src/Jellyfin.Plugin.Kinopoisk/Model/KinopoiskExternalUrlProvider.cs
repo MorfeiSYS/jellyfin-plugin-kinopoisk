@@ -20,19 +20,22 @@ namespace Jellyfin.Plugin.Kinopoisk.Model
         public IEnumerable<string> GetExternalUrls(BaseItem item)
         {
             var baseUrl = "https://www.kinopoisk.ru/";
-            if (item.TryGetProviderId(Constants.ProviderId, out var externalId))
+            if (item.TryGetProviderId(Constants.ProviderId, out var externalId)
+                && int.TryParse(externalId, out var kinopoiskId)
+                && kinopoiskId > 0
+                && externalId == kinopoiskId.ToString())
             {
                 if (item is Person)
                 {
-                    yield return baseUrl + $"name/{externalId}/";
+                    yield return baseUrl + $"name/{kinopoiskId}/";
                 }
                 else if (item is Movie)
                 {
-                    yield return baseUrl + $"film/{externalId}/";
+                    yield return baseUrl + $"film/{kinopoiskId}/";
                 }
                 else if (item is Series)
                 {
-                    yield return baseUrl + $"series/{externalId}/";
+                    yield return baseUrl + $"series/{kinopoiskId}/";
                 }
             }
         }

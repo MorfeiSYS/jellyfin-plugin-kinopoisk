@@ -36,20 +36,20 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
             var film = new Film
             {
                 KinopoiskId = 326,
-                PosterUrl = "https://example.test/poster.jpg"
+                PosterUrl = "https://kinopoiskapiunofficial.tech/images/posters/kp/poster.jpg"
             };
             var frames = new FilmFrameResponse
             {
                 Frames = new[]
                 {
-                    new FilmFrameResponse_frames { Image = "https://example.test/frame.jpg" }
+                    new FilmFrameResponse_frames { Image = "https://avatars.mds.yandex.net/get-kinopoisk-image/frame.jpg" }
                 }
             };
-            var posters = Images("https://example.test/poster-alt.jpg");
-            var stills = Images("https://example.test/still.jpg");
-            var wallpapers = Images("https://example.test/wall.jpg");
-            var covers = Images("https://example.test/cover.jpg");
-            var fanArt = Images("https://example.test/fan.jpg");
+            var posters = Images("https://kinopoiskapiunofficial.tech/images/posters/kp/poster-alt.jpg");
+            var stills = Images("https://avatars.mds.yandex.net/get-kinopoisk-image/still.jpg");
+            var wallpapers = Images("https://st.kp.yandex.net/images/wall.jpg");
+            var covers = Images("https://kinopoiskapiunofficial.tech/images/cover.jpg");
+            var fanArt = Images("https://avatars.mds.yandex.net/get-kinopoisk-image/fan.jpg");
 
             var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt).ToArray();
 
@@ -61,6 +61,32 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
             Assert.Contains(images, i => i.Type == ImageType.Backdrop && i.Url.Contains("wall.jpg"));
             Assert.Contains(images, i => i.Type == ImageType.Backdrop && i.Url.Contains("fan.jpg"));
             Assert.Contains(images, i => i.Type == ImageType.Banner && i.Url.Contains("cover.jpg"));
+        }
+
+        [Fact]
+        public void ToRemoteImageInfosShouldSkipUnknownHosts()
+        {
+            var film = new Film
+            {
+                KinopoiskId = 1,
+                PosterUrl = "https://example.test/poster.jpg"
+            };
+            var stills = Images("http://127.0.0.1/still.jpg");
+
+            var images = film.ToRemoteImageInfos(null, null, stills, null, null).ToArray();
+
+            Assert.Empty(images);
+        }
+
+        [Theory]
+        [InlineData("https://youtu.be/dQw4w9wgGcQ", "https://www.youtube.com/watch?v=dQw4w9wgGcQ")]
+        [InlineData("https://www.youtube.com/watch?v=dQw4w9wgGcQ", "https://www.youtube.com/watch?v=dQw4w9wgGcQ")]
+        [InlineData("http://youtube.com/v/dQw4w9wgGcQ", "https://www.youtube.com/watch?v=dQw4w9wgGcQ")]
+        [InlineData("https://evil.example/watch?v=dQw4w9wgGcQ", null)]
+        [InlineData("javascript:alert(1)", null)]
+        public void SanitizeYoutubeLinkShouldAllowOnlyYoutube(string input, string expected)
+        {
+            Assert.Equal(expected, input.SanitizeYoutubeLink());
         }
 
         [Fact]

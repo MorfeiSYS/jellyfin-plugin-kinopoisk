@@ -92,7 +92,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
             var postersOnly = images.Where(i => i.Type == ImageType.Primary);
             var others = images.Where(i => i.Type != ImageType.Primary);
-            var filteredPosters = await FilterEmptyImages(postersOnly);
+            var filteredPosters = await FilterEmptyImages(postersOnly, cancellationToken);
             var result = filteredPosters.Concat(others).ToList();
             await FillImageDimensions(result, cancellationToken);
             return result;

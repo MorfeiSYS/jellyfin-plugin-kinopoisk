@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             serviceCollection.AddHttpClient(Constants.HttpClientMetadata)
                 .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(
                     Plugin.Instance?.Configuration?.ProxyUrl,
-                    allowAutoRedirect: true));
+                    allowAutoRedirect: false));
 
             serviceCollection.AddHttpClient(Constants.HttpClientImageProbe)
                 .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(

@@ -18,7 +18,12 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
         public async Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken)
         {
-            return await _httpClientFactory.CreateClient(Constants.HttpClientMetadata).GetAsync(url, cancellationToken);
+            var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
+            return await SafeRemoteHttp.GetAsync(
+                httpClient,
+                url,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
         }
     }
 }

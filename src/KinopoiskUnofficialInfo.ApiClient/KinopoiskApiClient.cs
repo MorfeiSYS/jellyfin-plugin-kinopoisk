@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -33,7 +35,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
             }
             catch (ApiException e)
             {
-                _logger.LogError($"Received non-success result status code {e.StatusCode} from Kinopoisk API, response content is:\n{e.Response}");
+                _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
                 throw;
             }
         }
@@ -118,10 +120,10 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 if ((int)response.StatusCode == 404)
                     return new FilmImagesResponse();
 
-                var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
-                    _logger.LogError("Received non-success result status code {Status} from Kinopoisk API, response content is:\n{Body}", (int)response.StatusCode, body);
+                    _logger.LogError("Received non-success result status code {Status} from Kinopoisk API", (int)response.StatusCode);
                     throw new ApiException("GetImages failed", (int)response.StatusCode, body, null, null);
                 }
 
@@ -137,6 +139,28 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 _logger.LogError(e, "GetImages request failed for film {FilmId} type {ImageType}", filmId, imageType);
                 throw;
             }
+        }
+
+        private static async Task<string> ReadLimitedString(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+        {
+            await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8192];
+            var total = 0;
+            while (true)
+            {
+                var read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken).ConfigureAwait(false);
+                if (read <= 0)
+                    break;
+
+                total += read;
+                if (total > maxBytes)
+                    throw new InvalidOperationException("Kinopoisk API response exceeds size limit.");
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            return Encoding.UTF8.GetString(buffer.ToArray());
         }
     }
 }
