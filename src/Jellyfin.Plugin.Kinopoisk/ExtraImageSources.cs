@@ -47,7 +47,7 @@ namespace Jellyfin.Plugin.Kinopoisk
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogDebug(ex, "TMDB id lookup failed for {Name}", item?.Name);
+                    _logger.LogWarning(ex, "TMDB id lookup failed for {Name}", item?.Name);
                 }
             }
 
@@ -99,11 +99,35 @@ namespace Jellyfin.Plugin.Kinopoisk
                 }
             }
 
-            var query = item?.OriginalTitle ?? item?.Name;
-            if (string.IsNullOrWhiteSpace(query))
-                return (0, null);
+            var year = item?.ProductionYear;
+            foreach (var query in SearchQueries(item))
+            {
+                var id = await SearchTmdbId(query, year, isSeries, token, cancellationToken).ConfigureAwait(false);
+                if (id <= 0 && year.HasValue)
+                    id = await SearchTmdbId(query, null, isSeries, token, cancellationToken).ConfigureAwait(false);
+                if (id > 0)
+                {
+                    var tvdb = isSeries ? await GetTvdbId(id, token, cancellationToken).ConfigureAwait(false) : null;
+                    return (id, tvdb);
+                }
+            }
 
-            var year = item.ProductionYear;
+            return (0, null);
+        }
+
+        private static IEnumerable<string> SearchQueries(BaseItem item)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var query in new[] { item?.Name, item?.OriginalTitle })
+            {
+                if (string.IsNullOrWhiteSpace(query) || !seen.Add(query.Trim()))
+                    continue;
+                yield return query.Trim();
+            }
+        }
+
+        private async Task<int> SearchTmdbId(string query, int? year, bool isSeries, string token, CancellationToken cancellationToken)
+        {
             var searchPath = isSeries ? "tv" : "movie";
             var searchUrl = $"https://api.themoviedb.org/3/search/{searchPath}?api_key={Uri.EscapeDataString(token)}&language=ru-RU&query={Uri.EscapeDataString(query)}";
             if (year.HasValue)
@@ -111,13 +135,9 @@ namespace Jellyfin.Plugin.Kinopoisk
 
             using var searchDoc = await GetJson(searchUrl, cancellationToken).ConfigureAwait(false);
             if (searchDoc != null && searchDoc.RootElement.TryGetProperty("results", out var searchResults) && searchResults.GetArrayLength() > 0)
-            {
-                var id = searchResults[0].GetProperty("id").GetInt32();
-                var tvdb = isSeries ? await GetTvdbId(id, token, cancellationToken).ConfigureAwait(false) : null;
-                return (id, tvdb);
-            }
+                return searchResults[0].GetProperty("id").GetInt32();
 
-            return (0, null);
+            return 0;
         }
 
         private async Task<string> GetTvdbId(int tmdbId, string token, CancellationToken cancellationToken)
@@ -133,34 +153,41 @@ namespace Jellyfin.Plugin.Kinopoisk
         {
             var token = string.IsNullOrWhiteSpace(config.TmdbApiToken) ? new PluginConfiguration().TmdbApiToken : config.TmdbApiToken.Trim();
             var kind = isSeries ? "tv" : "movie";
+
             var url = $"https://api.themoviedb.org/3/{kind}/{tmdbId}/images?api_key={Uri.EscapeDataString(token)}&include_image_language=ru,en,null";
             using var doc = await GetJson(url, cancellationToken).ConfigureAwait(false);
             if (doc is null)
                 return;
 
-            AddTmdbImageArray(result, doc.RootElement, "posters", ImageType.Primary, "TMDB");
-            AddTmdbImageArray(result, doc.RootElement, "backdrops", ImageType.Backdrop, "TMDB");
+            var posters = TmdbImageSelector.Select(doc.RootElement, "posters", 15);
+            var detailsUrl = $"https://api.themoviedb.org/3/{kind}/{tmdbId}?api_key={Uri.EscapeDataString(token)}&language=ru-RU";
+            using (var details = await GetJson(detailsUrl, cancellationToken).ConfigureAwait(false))
+            {
+                if (details != null
+                    && details.RootElement.TryGetProperty("poster_path", out var posterPath)
+                    && posterPath.ValueKind == JsonValueKind.String)
+                {
+                    var path = posterPath.GetString();
+                    var localized = posters.FirstOrDefault(p => string.Equals(p.Path, path, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(p.Language, "ru", StringComparison.OrdinalIgnoreCase));
+                    if (!string.IsNullOrWhiteSpace(localized.Path))
+                    {
+                        AddImage(result, ImageType.Primary, "https://image.tmdb.org/t/p/original" + localized.Path, "TMDB", "ru",
+                            localized.Width, localized.Height);
+                    }
+                }
+            }
+
+            AddTmdbCandidates(result, posters, ImageType.Primary);
+            AddTmdbCandidates(result, TmdbImageSelector.Select(doc.RootElement, "backdrops", 15), ImageType.Backdrop);
         }
 
-        private static void AddTmdbImageArray(List<RemoteImageInfo> result, JsonElement root, string property, ImageType type, string provider)
+        private static void AddTmdbCandidates(List<RemoteImageInfo> result, IReadOnlyList<TmdbImageSelector.Candidate> images, ImageType type)
         {
-            if (!root.TryGetProperty(property, out var array) || array.ValueKind != JsonValueKind.Array)
-                return;
-
-            foreach (var image in array.EnumerateArray().Take(15))
+            foreach (var image in images)
             {
-                if (!image.TryGetProperty("file_path", out var pathEl))
-                    continue;
-                var path = pathEl.GetString();
-                if (string.IsNullOrWhiteSpace(path))
-                    continue;
-
-                var lang = image.TryGetProperty("iso_639_1", out var langEl) && langEl.ValueKind == JsonValueKind.String
-                    ? langEl.GetString()
-                    : null;
-                AddImage(result, type, "https://image.tmdb.org/t/p/original" + path, provider, lang,
-                    image.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.Number ? w.GetInt32() : null,
-                    image.TryGetProperty("height", out var h) && h.ValueKind == JsonValueKind.Number ? h.GetInt32() : null);
+                AddImage(result, type, "https://image.tmdb.org/t/p/original" + image.Path, "TMDB", image.Language,
+                    image.Width, image.Height);
             }
         }
 
