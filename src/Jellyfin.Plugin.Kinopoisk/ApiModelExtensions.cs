@@ -260,6 +260,8 @@ namespace Jellyfin.Plugin.Kinopoisk
             }
 
             Add(ImageType.Primary, src?.PosterUrl);
+            if (src?.KinopoiskId > 0)
+                Add(ImageType.Primary, $"https://kinopoiskapiunofficial.tech/images/posters/kp/{src.KinopoiskId}.jpg");
             AddImageItems(posters, ImageType.Primary, Add);
             AddFrames(frames, Add);
             AddImageItems(stills, ImageType.Backdrop, Add);

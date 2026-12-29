@@ -21,15 +21,17 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
         private readonly ILogger<VideoImageProvider> _logger;
         private readonly IKinopoiskApiClient _apiClient;
         private readonly IProviderIdResolver<BaseItem> _providerIdResolver;
+        private readonly ExtraImageSources _extraImageSources;
 
         public override string Name => Constants.ProviderName;
 
-        public VideoImageProvider(IKinopoiskApiClient kinopoiskApiClient, IProviderIdResolver<BaseItem> providerIdResolver, ILogger<VideoImageProvider> logger, IHttpClientFactory httpClientFactory)
+        public VideoImageProvider(IKinopoiskApiClient kinopoiskApiClient, IProviderIdResolver<BaseItem> providerIdResolver, ExtraImageSources extraImageSources, ILogger<VideoImageProvider> logger, IHttpClientFactory httpClientFactory)
             : base(httpClientFactory)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _apiClient = kinopoiskApiClient ?? throw new ArgumentNullException(nameof(kinopoiskApiClient));
             _providerIdResolver = providerIdResolver ?? throw new ArgumentNullException(nameof(providerIdResolver));
+            _extraImageSources = extraImageSources ?? throw new ArgumentNullException(nameof(extraImageSources));
         }
 
         public override bool Supports(BaseItem item)
@@ -41,8 +43,6 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
         public override async Task<IEnumerable<RemoteImageInfo>> GetImages(BaseItem item, CancellationToken cancellationToken)
         {
             var (resolveResult, kinopoiskId) = await _providerIdResolver.TryResolve(item, cancellationToken);
-            if (!resolveResult)
-                return Enumerable.Empty<RemoteImageInfo>();
 
             var enabled = KinopoiskImageSelection.GetEnabledTypes();
             if (enabled.Count == 0)
@@ -54,7 +54,14 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             var needBanner = KinopoiskImageSelection.IsEnabled(ImageType.Banner);
 
             Film film = null;
-            if (needPrimary)
+            FilmFrameResponse frames = null;
+            FilmImagesResponse posters = null;
+            FilmImagesResponse stills = null;
+            FilmImagesResponse wallpapers = null;
+            FilmImagesResponse fanArt = null;
+            FilmImagesResponse covers = null;
+
+            if (resolveResult)
             {
                 try
                 {
@@ -64,31 +71,57 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                 {
                     _logger.LogDebug(ex, "Kinopoisk film request failed for {Id}", kinopoiskId);
                 }
+
+                if (needBackdrop || needThumb)
+                    frames = await SafeGet(() => _apiClient.GetFrames(kinopoiskId, cancellationToken), "frames", kinopoiskId);
+
+                posters = needPrimary
+                    ? await GetAllImages(kinopoiskId, "POSTER", cancellationToken)
+                    : null;
+                stills = needBackdrop
+                    ? await GetAllImages(kinopoiskId, "STILL", cancellationToken)
+                    : null;
+                wallpapers = needBackdrop
+                    ? await GetAllImages(kinopoiskId, "WALLPAPER", cancellationToken)
+                    : null;
+                fanArt = needBackdrop
+                    ? await GetAllImages(kinopoiskId, "FAN_ART", cancellationToken)
+                    : null;
+                covers = needBanner
+                    ? await GetAllImages(kinopoiskId, "COVER", cancellationToken)
+                    : null;
             }
-
-            FilmFrameResponse frames = null;
-            if (needBackdrop || needThumb)
-                frames = await SafeGet(() => _apiClient.GetFrames(kinopoiskId, cancellationToken), "frames", kinopoiskId);
-
-            var posters = needPrimary
-                ? await GetAllImages(kinopoiskId, "POSTER", cancellationToken)
-                : null;
-            var stills = needBackdrop
-                ? await GetAllImages(kinopoiskId, "STILL", cancellationToken)
-                : null;
-            var wallpapers = needBackdrop
-                ? await GetAllImages(kinopoiskId, "WALLPAPER", cancellationToken)
-                : null;
-            var fanArt = needBackdrop
-                ? await GetAllImages(kinopoiskId, "FAN_ART", cancellationToken)
-                : null;
-            var covers = needBanner
-                ? await GetAllImages(kinopoiskId, "COVER", cancellationToken)
-                : null;
 
             var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt)
                 .Where(i => KinopoiskImageSelection.IsEnabled(i.Type))
                 .ToList();
+
+            if (needPrimary && kinopoiskId > 0
+                && !images.Any(i => i.Type == ImageType.Primary))
+            {
+                var fallback = $"https://kinopoiskapiunofficial.tech/images/posters/kp/{kinopoiskId}.jpg";
+                if (RemoteUrlGuard.TryNormalizeImageUrl(fallback, out var fallbackUrl))
+                {
+                    images.Insert(0, new RemoteImageInfo
+                    {
+                        Type = ImageType.Primary,
+                        Url = fallbackUrl,
+                        Language = Constants.ProviderMetadataLanguage,
+                        ProviderName = Constants.ProviderName
+                    });
+                }
+            }
+
+            var extra = await _extraImageSources.GetImages(item, film?.ImdbId ?? item.GetProviderId(MetadataProvider.Imdb), cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var image in extra)
+            {
+                if (!KinopoiskImageSelection.IsEnabled(image.Type))
+                    continue;
+                if (images.Any(i => i.Type == image.Type && string.Equals(i.Url, image.Url, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                images.Add(image);
+            }
 
             var postersOnly = images.Where(i => i.Type == ImageType.Primary);
             var others = images.Where(i => i.Type != ImageType.Primary);

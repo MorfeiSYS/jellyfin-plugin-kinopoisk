@@ -24,21 +24,38 @@ namespace KinopoiskUnofficialInfo.ApiClient
 
         private async Task<T> Invoke<T>(Func<Client, CancellationToken, Task<T>> method, CancellationToken? ct, [CallerMemberName] string memberName = "")
         {
-            try
+            var token = ct ?? CancellationToken.None;
+            Exception last = null;
+            for (var attempt = 1; attempt <= 3; attempt++)
             {
-                _logger.LogDebug($"{memberName} request starting...");
-                using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
-                var apiClient = new Client(httpClient);
-                var res = await method.Invoke(apiClient, ct ?? CancellationToken.None);
-                _logger.LogDebug($"{memberName} request complete successfully");
-                return res;
+                try
+                {
+                    _logger.LogDebug("{Member} request starting, attempt {Attempt}...", memberName, attempt);
+                    using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                    var apiClient = new Client(httpClient);
+                    var res = await method.Invoke(apiClient, token);
+                    _logger.LogDebug("{Member} request complete successfully", memberName);
+                    return res;
+                }
+                catch (ApiException e) when (IsTransient(e.StatusCode) && attempt < 3)
+                {
+                    last = e;
+                    _logger.LogWarning("Kinopoisk API HTTP {StatusCode} on {Member}, retry {Attempt}/3", e.StatusCode, memberName, attempt);
+                    await Task.Delay(500 * (1 << (attempt - 1)), token).ConfigureAwait(false);
+                }
+                catch (ApiException e)
+                {
+                    _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
+                    throw;
+                }
             }
-            catch (ApiException e)
-            {
-                _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
-                throw;
-            }
+
+            _logger.LogError("Received non-success result status code from Kinopoisk API after retries");
+            throw last ?? new InvalidOperationException("Kinopoisk API request failed.");
         }
+
+        private static bool IsTransient(int statusCode)
+            => statusCode == 402 || statusCode == 403 || statusCode == 429 || statusCode == 502 || statusCode == 503;
 
         public Task<Film> GetSingleFilm(int filmId, CancellationToken? cancellationToken = null)
             => Invoke((client, ct) => client.FilmsAsync(filmId, ct), cancellationToken);
@@ -111,34 +128,53 @@ namespace KinopoiskUnofficialInfo.ApiClient
         public async Task<FilmImagesResponse> GetImages(int filmId, string imageType, int page = 1, CancellationToken? cancellationToken = null)
         {
             var ct = cancellationToken ?? CancellationToken.None;
-            try
+            Exception last = null;
+            for (var attempt = 1; attempt <= 3; attempt++)
             {
-                _logger.LogDebug("GetImages request starting...");
-                using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
-                var url = $"https://kinopoiskapiunofficial.tech/api/v2.2/films/{filmId}/images?type={Uri.EscapeDataString(imageType ?? "STILL")}&page={page}";
-                using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
-                if ((int)response.StatusCode == 404)
-                    return new FilmImagesResponse();
-
-                var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
+                try
                 {
-                    _logger.LogError("Received non-success result status code {Status} from Kinopoisk API", (int)response.StatusCode);
-                    throw new ApiException("GetImages failed", (int)response.StatusCode, body, null, null);
-                }
+                    _logger.LogDebug("GetImages request starting, attempt {Attempt}...", attempt);
+                    using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                    var url = $"https://kinopoiskapiunofficial.tech/api/v2.2/films/{filmId}/images?type={Uri.EscapeDataString(imageType ?? "STILL")}&page={page}";
+                    using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
+                    if ((int)response.StatusCode == 404)
+                        return new FilmImagesResponse();
 
-                _logger.LogDebug("GetImages request complete successfully");
-                return JsonConvert.DeserializeObject<FilmImagesResponse>(body) ?? new FilmImagesResponse();
+                    var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        if (IsTransient((int)response.StatusCode) && attempt < 3)
+                        {
+                            _logger.LogWarning("Kinopoisk API HTTP {Status} on GetImages, retry {Attempt}/3", (int)response.StatusCode, attempt);
+                            await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
+                            continue;
+                        }
+
+                        _logger.LogError("Received non-success result status code {Status} from Kinopoisk API", (int)response.StatusCode);
+                        throw new ApiException("GetImages failed", (int)response.StatusCode, body, null, null);
+                    }
+
+                    _logger.LogDebug("GetImages request complete successfully");
+                    return JsonConvert.DeserializeObject<FilmImagesResponse>(body) ?? new FilmImagesResponse();
+                }
+                catch (ApiException)
+                {
+                    throw;
+                }
+                catch (Exception e) when (attempt < 3)
+                {
+                    last = e;
+                    _logger.LogWarning(e, "GetImages request failed for film {FilmId} type {ImageType}, retry {Attempt}/3", filmId, imageType, attempt);
+                    await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(e, "GetImages request failed for film {FilmId} type {ImageType}", filmId, imageType);
+                    throw;
+                }
             }
-            catch (ApiException)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetImages request failed for film {FilmId} type {ImageType}", filmId, imageType);
-                throw;
-            }
+
+            throw last ?? new InvalidOperationException("GetImages failed.");
         }
 
         private static async Task<string> ReadLimitedString(HttpContent content, int maxBytes, CancellationToken cancellationToken)

@@ -16,5 +16,6 @@ namespace Jellyfin.Plugin.Kinopoisk
 
         public const string HttpClientMetadata = "KinopoiskMetadata";
         public const string HttpClientImageProbe = "KinopoiskImageProbe";
+        public const string HttpClientExtra = "KinopoiskExtraSources";
     }
 }

@@ -31,9 +31,12 @@ namespace Jellyfin.Plugin.Kinopoisk
                     cancellationToken).ConfigureAwait(false);
 
                 if ((int)response.StatusCode <= 299)
-                    return response.RequestMessage?.RequestUri?.AbsoluteUri ?? normalized;
-
-                return null;
+                {
+                    var finalUrl = response.RequestMessage?.RequestUri?.AbsoluteUri ?? normalized;
+                    if (finalUrl.Contains("no-poster", StringComparison.OrdinalIgnoreCase))
+                        return null;
+                    return RemoteUrlGuard.TryNormalizeImageUrl(finalUrl, out var allowedFinal) ? allowedFinal : normalized;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -41,8 +44,10 @@ namespace Jellyfin.Plugin.Kinopoisk
             }
             catch
             {
-                return null;
+                // Keep the original allowed URL: Plex also leaves the poster in place if the probe fails.
             }
+
+            return normalized;
         }
     }
 }

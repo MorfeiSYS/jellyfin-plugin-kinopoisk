@@ -29,6 +29,35 @@
                         <div class="fieldDescription">0–6 — зелёный кружок, 7–16 — жёлтый, 17+ — красный (без HTML). Если в списке виден код &lt;span…&gt; — обновите плагин и выполните «Обновить метаданные» для библиотеки (заменить все метаданные).</div>
                     </div>
                     <div class="verticalSection">
+                        <h3>Дополнительные источники изображений</h3>
+                        <div class="fieldDescription">Как в плагине Plex: если постер КиноПоиска недоступен, можно взять обложки из других каталогов. КиноПоиск остаётся основным источником русских постеров и описаний.</div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="UseTmdbImages" name="UseTmdbImages" type="checkbox" is="emby-checkbox" />
+                                <span>The Movie Database (TMDB)</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="UseFanArtImages" name="UseFanArtImages" type="checkbox" is="emby-checkbox" />
+                                <span>FanArt.tv</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="UseITunesImages" name="UseITunesImages" type="checkbox" is="emby-checkbox" />
+                                <span>iTunes (русские обложки фильмов)</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="UseMovieManiaImages" name="UseMovieManiaImages" type="checkbox" is="emby-checkbox" />
+                                <span>MovieMania.io</span>
+                            </label>
+                            <div class="fieldDescription">Сервис часто недоступен, по умолчанию выключен.</div>
+                        </div>
+                    </div>
+                    <div class="verticalSection">
                         <h3>Загружаемые изображения</h3>
                         <div class="fieldDescription">Плагин будет запрашивать и предлагать только отмеченные типы. Например, можно оставить только головной постер и задник.</div>
                         <div class="checkboxContainer">
@@ -82,6 +111,10 @@
                     $('#DownloadBackdropImages').prop('checked', config.DownloadBackdropImages !== false).change();
                     $('#DownloadThumbImages').prop('checked', config.DownloadThumbImages !== false).change();
                     $('#DownloadBannerImages').prop('checked', config.DownloadBannerImages !== false).change();
+                    $('#UseTmdbImages').prop('checked', config.UseTmdbImages !== false).change();
+                    $('#UseFanArtImages').prop('checked', config.UseFanArtImages !== false).change();
+                    $('#UseITunesImages').prop('checked', config.UseITunesImages !== false).change();
+                    $('#UseMovieManiaImages').prop('checked', config.UseMovieManiaImages === true).change();
                     Dashboard.hideLoadingMsg();
                 });
             });
@@ -96,6 +129,10 @@
                     config.DownloadBackdropImages = $('#DownloadBackdropImages').prop('checked');
                     config.DownloadThumbImages = $('#DownloadThumbImages').prop('checked');
                     config.DownloadBannerImages = $('#DownloadBannerImages').prop('checked');
+                    config.UseTmdbImages = $('#UseTmdbImages').prop('checked');
+                    config.UseFanArtImages = $('#UseFanArtImages').prop('checked');
+                    config.UseITunesImages = $('#UseITunesImages').prop('checked');
+                    config.UseMovieManiaImages = $('#UseMovieManiaImages').prop('checked');
                     ApiClient.updatePluginConfiguration(KinopoiskPluginConfig.pluginUniqueId, config).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
                     });

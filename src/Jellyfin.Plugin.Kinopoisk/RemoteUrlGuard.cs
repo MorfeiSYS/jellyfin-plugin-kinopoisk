@@ -17,7 +17,20 @@ namespace Jellyfin.Plugin.Kinopoisk
             "kinopoiskapiunofficial.tech",
             "kinopoisk.ru",
             "mds.yandex.net",
-            "kp.yandex.net"
+            "kp.yandex.net",
+            "tmdb.org",
+            "fanart.tv",
+            "mzstatic.com",
+            "moviemania.io"
+        };
+
+        private static readonly string[] AllowedApiHostSuffixes =
+        {
+            "kinopoiskapiunofficial.tech",
+            "themoviedb.org",
+            "fanart.tv",
+            "itunes.apple.com",
+            "moviemania.io"
         };
 
         public static bool TryNormalizeImageUrl(string url, out string normalized)
@@ -106,6 +119,34 @@ namespace Jellyfin.Plugin.Kinopoisk
             }
 
             return true;
+        }
+
+        public static bool TryNormalizeApiUrl(string url, out string normalized)
+        {
+            normalized = null;
+            if (!TryCreateHttpUri(url, out var uri))
+                return false;
+
+            if (!IsAllowedApiHost(uri.Host))
+                return false;
+
+            normalized = uri.AbsoluteUri;
+            return true;
+        }
+
+        public static bool IsAllowedApiHost(string host)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+                return false;
+
+            host = host.Trim().TrimEnd('.').ToLowerInvariant();
+            foreach (var suffix in AllowedApiHostSuffixes)
+            {
+                if (host == suffix || host.EndsWith("." + suffix, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
         }
 
         public static bool IsAllowedProxyUrl(string proxyUrl)

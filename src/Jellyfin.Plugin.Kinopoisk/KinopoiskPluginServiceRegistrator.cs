@@ -31,6 +31,13 @@ namespace Jellyfin.Plugin.Kinopoisk
                     Plugin.Instance?.Configuration?.ProxyUrl,
                     allowAutoRedirect: false));
 
+            serviceCollection.AddHttpClient(Constants.HttpClientExtra)
+                .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(
+                    Plugin.Instance?.Configuration?.ProxyUrl,
+                    allowAutoRedirect: false));
+
+            serviceCollection.AddSingleton<ExtraImageSources>();
+
             serviceCollection.AddSingleton<KinopoiskApiClient>();
             serviceCollection.AddSingleton<IKinopoiskApiClient>((sp) => new CachedKinopoiskApiClient(
                 sp.GetRequiredService<KinopoiskApiClient>(),
@@ -41,7 +48,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             serviceCollection.AddSingleton<IProviderIdResolver<MovieInfo>, VideoResolver<MovieInfo>>();
             serviceCollection.AddSingleton<IProviderIdResolver<SeriesInfo>, VideoResolver<SeriesInfo>>();
             serviceCollection.AddSingleton<IProviderIdResolver<PersonLookupInfo>, CommonResolver<PersonLookupInfo>>();
-            serviceCollection.AddSingleton<IProviderIdResolver<BaseItem>, CommonResolver<BaseItem>>();
+            serviceCollection.AddSingleton<IProviderIdResolver<BaseItem>, BaseItemResolver>();
             serviceCollection.AddSingleton<IProviderIdResolver<EpisodeInfo>, EpisodeResolver>();
         }
     }

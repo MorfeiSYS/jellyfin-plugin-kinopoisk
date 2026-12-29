@@ -101,7 +101,8 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
             var res = await Task.WhenAll(images.Select(async p => {
-                p.ImageUrl = await sanitizer.SanitizeRemoteImageUrl(p.ImageUrl);
+                var sanitized = await sanitizer.SanitizeRemoteImageUrl(p.ImageUrl);
+                p.ImageUrl = sanitized ?? (RemoteUrlGuard.IsAllowedImageUrl(p.ImageUrl) ? p.ImageUrl : null);
                 return p;
             }));
 

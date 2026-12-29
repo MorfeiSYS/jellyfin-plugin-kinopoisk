@@ -8,6 +8,22 @@
   "imageUrl": "https://kinopoisk.userecho.com/s/attachments/28876/0/1/25f8c0315e6ccb2aa6c2642e48f2c9e9.png",
   "versions": [
     {
+      "version": "10.10.10.0",
+      "checksum": "b2dad7847c0319107c2c83c676bb745e",
+      "changelog": "- Постер КиноПоиска больше не отбрасывается, если проверка URL не удалась; есть запасная ссылка по id фильма\n- Повтор запросов API при лимите и временных ошибках, как в плагине Plex\n- Дополнительные источники обложек: TMDB, FanArt.tv, iTunes, MovieMania — включаются в параметрах плагина",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.10/jellyfin-plugin-kinopoisk_10.10.10.0-jf12.zip",
+      "timestamp": "2026-12-29T18:52:37Z"
+    },
+    {
+      "version": "10.10.10.0",
+      "checksum": "0b701b9ecc6529bba823e836182b9c13",
+      "changelog": "- Постер КиноПоиска больше не отбрасывается, если проверка URL не удалась; есть запасная ссылка по id фильма\n- Повтор запросов API при лимите и временных ошибках, как в плагине Plex\n- Дополнительные источники обложек: TMDB, FanArt.tv, iTunes, MovieMania — включаются в параметрах плагина",
+      "targetAbi": "10.10.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.10/jellyfin-plugin-kinopoisk_10.10.10.0.zip",
+      "timestamp": "2026-12-29T18:52:37Z"
+    },
+    {
       "version": "10.10.9.0",
       "checksum": "03395e11e675d6309afba39b0473adb3",
       "changelog": "- Загрузка изображений только с хостов КиноПоиска и Яндекса, без внутренних адресов и произвольных редиректов\n- Прокси только по HTTP(S); трейлеры только с YouTube; внешние ссылки только для числового id\n- В журнале API больше не пишется полное тело ответа; ключ API убран из тестовых кассет",

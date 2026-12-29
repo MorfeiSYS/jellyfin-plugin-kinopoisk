@@ -24,5 +24,17 @@ namespace Jellyfin.Plugin.Kinopoisk.Configuration
         public bool DownloadThumbImages { get; set; } = true;
 
         public bool DownloadBannerImages { get; set; } = true;
+
+        public bool UseTmdbImages { get; set; } = true;
+
+        public bool UseFanArtImages { get; set; } = true;
+
+        public bool UseITunesImages { get; set; } = true;
+
+        public bool UseMovieManiaImages { get; set; } = false;
+
+        public string TmdbApiToken { get; set; } = "190bcf1a7c7cbbf8074ad962ec8c8776";
+
+        public string FanArtApiToken { get; set; } = "060835d7ce393492157f135cfc25c050";
     }
 }

@@ -59,7 +59,20 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
             var result = await sanitizer.SanitizeRemoteImageUrl(
                 "https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg");
 
-            Assert.Null(result);
+            Assert.Equal("https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg", result);
+        }
+
+        [Fact]
+        public async Task SanitizeRemoteImageUrlKeepsAllowedUrlWhenProbeFails()
+        {
+            using var handler = new StatusHandler(HttpStatusCode.NotFound);
+            using var httpClient = new HttpClient(handler);
+            var sanitizer = new RemoteImageUrlSanitizer(httpClient);
+
+            var result = await sanitizer.SanitizeRemoteImageUrl(
+                "https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg");
+
+            Assert.Equal("https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg", result);
         }
 
         private sealed class TrackingHandler : HttpMessageHandler
@@ -83,6 +96,23 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
                         Content = ResponseContent,
                         RequestMessage = request
                     });
+            }
+        }
+
+        private sealed class StatusHandler : HttpMessageHandler
+        {
+            private readonly HttpStatusCode _statusCode;
+
+            public StatusHandler(HttpStatusCode statusCode)
+            {
+                _statusCode = statusCode;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new HttpResponseMessage(_statusCode) { RequestMessage = request });
             }
         }
 

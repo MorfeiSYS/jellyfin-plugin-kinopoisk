@@ -54,6 +54,7 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
             var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt).ToArray();
 
             Assert.Contains(images, i => i.Type == ImageType.Primary && i.Url.Contains("poster.jpg"));
+            Assert.Contains(images, i => i.Type == ImageType.Primary && i.Url.Contains("/kp/326.jpg"));
             Assert.Contains(images, i => i.Type == ImageType.Primary && i.Url.Contains("poster-alt.jpg"));
             Assert.Contains(images, i => i.Type == ImageType.Backdrop && i.Url.Contains("frame.jpg"));
             Assert.Contains(images, i => i.Type == ImageType.Thumb && i.Url.Contains("frame.jpg"));
@@ -75,7 +76,8 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
 
             var images = film.ToRemoteImageInfos(null, null, stills, null, null).ToArray();
 
-            Assert.Empty(images);
+            Assert.DoesNotContain(images, i => i.Url.Contains("example.test") || i.Url.Contains("127.0.0.1"));
+            Assert.Contains(images, i => i.Type == ImageType.Primary && i.Url.Contains("/kp/1.jpg"));
         }
 
         [Theory]
