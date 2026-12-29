@@ -92,7 +92,19 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             }
             else
             {
-                return (await _apiClient.SearchByKeyword(searchInfo.Name, cancellationToken: cancellationToken)).ToRemoteSearchResults(_logger);
+                try
+                {
+                    return (await _apiClient.SearchByKeyword(searchInfo.Name, cancellationToken: cancellationToken)).ToRemoteSearchResults(_logger);
+                }
+                catch (System.OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (System.Exception ex)
+                {
+                    _logger.LogWarning(ex, "Kinopoisk search failed for '{Name}'", searchInfo.Name);
+                    return Enumerable.Empty<RemoteSearchResult>();
+                }
             }
         }
 

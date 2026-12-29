@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -37,7 +38,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                     _logger.LogDebug("{Member} request complete successfully", memberName);
                     return res;
                 }
-                catch (ApiException e) when (IsTransient(e.StatusCode) && attempt < 3)
+                catch (ApiException e) when (IsTransient(e.StatusCode, e.Response) && attempt < 3)
                 {
                     last = e;
                     _logger.LogWarning("Kinopoisk API HTTP {StatusCode} on {Member}, retry {Attempt}/3", e.StatusCode, memberName, attempt);
@@ -48,14 +49,30 @@ namespace KinopoiskUnofficialInfo.ApiClient
                     _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
                     throw;
                 }
+                catch (HttpRequestException e) when (attempt < 3)
+                {
+                    last = e;
+                    _logger.LogWarning(e, "Kinopoisk API request failed on {Member}, retry {Attempt}/3", memberName, attempt);
+                    await Task.Delay(500 * (1 << (attempt - 1)), token).ConfigureAwait(false);
+                }
             }
 
             _logger.LogError("Received non-success result status code from Kinopoisk API after retries");
             throw last ?? new InvalidOperationException("Kinopoisk API request failed.");
         }
 
-        private static bool IsTransient(int statusCode)
-            => statusCode == 402 || statusCode == 403 || statusCode == 429 || statusCode == 502 || statusCode == 503;
+        private static bool IsTransient(int statusCode, string body = null)
+        {
+            if (statusCode == 402 || statusCode == 403 || statusCode == 429
+                || statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504)
+                return true;
+
+            // Kinopoisk API (Spring) returns 400 when its upstream call fails with status -1.
+            return statusCode == 400
+                && !string.IsNullOrEmpty(body)
+                && (body.IndexOf("three-digit positive integer", StringComparison.OrdinalIgnoreCase) >= 0
+                    || body.IndexOf("Status code '-1'", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
 
         public Task<Film> GetSingleFilm(int filmId, CancellationToken? cancellationToken = null)
             => Invoke((client, ct) => client.FilmsAsync(filmId, ct), cancellationToken);
@@ -63,8 +80,149 @@ namespace KinopoiskUnofficialInfo.ApiClient
         public Task<ICollection<StaffResponse>> GetStaff(int filmId, CancellationToken? cancellationToken = null)
             => Invoke((client, ct) => client.StaffAllAsync(filmId, ct), cancellationToken);
 
-        public Task<FilmSearchResponse> SearchByKeyword(string keyword, int page = 1, CancellationToken? cancellationToken = null)
-            => Invoke((client, ct) => client.SearchByKeywordAsync(keyword, null, ct), cancellationToken);
+        public async Task<FilmSearchResponse> SearchByKeyword(string keyword, int page = 1, CancellationToken? cancellationToken = null)
+        {
+            var ct = cancellationToken ?? CancellationToken.None;
+            if (string.IsNullOrWhiteSpace(keyword))
+            {
+                return new FilmSearchResponse
+                {
+                    Keyword = keyword ?? string.Empty,
+                    Films = new List<FilmSearchResponse_films>()
+                };
+            }
+
+            if (page < 1)
+                page = 1;
+
+            Exception last = null;
+            try
+            {
+                var url = "https://kinopoiskapiunofficial.tech/api/v2.1/films/search-by-keyword?keyword="
+                    + Uri.EscapeDataString(keyword) + "&page=" + page;
+                var (status, body) = await GetApi(url, ct).ConfigureAwait(false);
+                if (status == 200)
+                {
+                    var parsed = JsonConvert.DeserializeObject<FilmSearchResponse>(body, JsonTransformator.TransformSettings(new JsonSerializerSettings()));
+                    if (parsed != null)
+                    {
+                        parsed.Keyword ??= keyword;
+                        parsed.Films ??= new List<FilmSearchResponse_films>();
+                        return parsed;
+                    }
+                }
+
+                last = new ApiException("SearchByKeyword failed", status, body, null, null);
+                _logger.LogWarning("Kinopoisk search-by-keyword HTTP {Status} for '{Keyword}', trying /api/v2.2/films", status, keyword);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                last = e;
+                _logger.LogWarning(e, "Kinopoisk search-by-keyword failed for '{Keyword}', trying /api/v2.2/films", keyword);
+            }
+
+            try
+            {
+                var fallback = await SearchByFilters(keyword, page, ct).ConfigureAwait(false);
+                if (fallback != null)
+                    return fallback;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                last = e;
+                _logger.LogError(e, "Kinopoisk fallback search failed for '{Keyword}'", keyword);
+            }
+
+            throw last ?? new InvalidOperationException("Kinopoisk search failed.");
+        }
+
+        private async Task<FilmSearchResponse> SearchByFilters(string keyword, int page, CancellationToken ct)
+        {
+            var url = "https://kinopoiskapiunofficial.tech/api/v2.2/films?keyword="
+                + Uri.EscapeDataString(keyword) + "&page=" + page;
+            var (status, body) = await GetApi(url, ct).ConfigureAwait(false);
+            if (status != 200)
+                throw new ApiException("SearchByFilters failed", status, body, null, null);
+
+            var parsed = JsonConvert.DeserializeObject<FilmListV22Response>(body) ?? new FilmListV22Response();
+            var films = (parsed.Items ?? new List<FilmListV22Item>())
+                .Where(i => i != null && i.KinopoiskId > 0)
+                .Select(ToSearchFilm)
+                .ToList();
+
+            return new FilmSearchResponse
+            {
+                Keyword = keyword,
+                PagesCount = parsed.TotalPages,
+                SearchFilmsCountResult = parsed.Total > 0 ? parsed.Total : films.Count,
+                Films = films
+            };
+        }
+
+        private static FilmSearchResponse_films ToSearchFilm(FilmListV22Item item)
+        {
+            var type = FilmSearchResponse_filmsType.UNKNOWN;
+            if (string.Equals(item.Type, "FILM", StringComparison.OrdinalIgnoreCase))
+                type = FilmSearchResponse_filmsType.FILM;
+            else if (string.Equals(item.Type, "TV_SHOW", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(item.Type, "TV_SERIES", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(item.Type, "MINI_SERIES", StringComparison.OrdinalIgnoreCase))
+                type = FilmSearchResponse_filmsType.TV_SHOW;
+
+            return new FilmSearchResponse_films
+            {
+                FilmId = item.KinopoiskId,
+                NameRu = item.NameRu,
+                NameEn = string.IsNullOrWhiteSpace(item.NameEn) ? item.NameOriginal : item.NameEn,
+                Type = type,
+                Year = item.Year.HasValue ? item.Year.Value.ToString() : null,
+                Rating = item.RatingKinopoisk.HasValue ? item.RatingKinopoisk.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
+                PosterUrl = item.PosterUrl,
+                PosterUrlPreview = item.PosterUrlPreview
+            };
+        }
+
+        private async Task<(int Status, string Body)> GetApi(string url, CancellationToken ct)
+        {
+            Exception last = null;
+            var lastStatus = 0;
+            var lastBody = string.Empty;
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                    using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
+                    var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
+                    var status = (int)response.StatusCode;
+                    if (response.IsSuccessStatusCode)
+                        return (status, body);
+
+                    lastStatus = status;
+                    lastBody = body;
+                    last = new ApiException("Kinopoisk API request failed", status, body, null, null);
+                    if (IsTransient(status, body) && attempt < 3)
+                    {
+                        _logger.LogWarning("Kinopoisk API HTTP {Status} on GET, retry {Attempt}/3", status, attempt);
+                        await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    return (status, body);
+                }
+                catch (Exception e) when (e is not OperationCanceledException && attempt < 3)
+                {
+                    last = e;
+                    _logger.LogWarning(e, "Kinopoisk API GET failed, retry {Attempt}/3", attempt);
+                    await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
+                }
+            }
+
+            if (lastStatus > 0)
+                return (lastStatus, lastBody);
+
+            throw last ?? new InvalidOperationException("Kinopoisk API request failed.");
+        }
 
         public Task<PersonResponse> GetPerson(int personId, CancellationToken? cancellationToken = null)
             => Invoke((client, ct) => client.StaffAsync(personId, ct), cancellationToken);
@@ -143,7 +301,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                     var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
                     if (!response.IsSuccessStatusCode)
                     {
-                        if (IsTransient((int)response.StatusCode) && attempt < 3)
+                        if (IsTransient((int)response.StatusCode, body) && attempt < 3)
                         {
                             _logger.LogWarning("Kinopoisk API HTTP {Status} on GetImages, retry {Attempt}/3", (int)response.StatusCode, attempt);
                             await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
@@ -197,6 +355,48 @@ namespace KinopoiskUnofficialInfo.ApiClient
             }
 
             return Encoding.UTF8.GetString(buffer.ToArray());
+        }
+
+        private sealed class FilmListV22Response
+        {
+            [JsonProperty("total")]
+            public int Total { get; set; }
+
+            [JsonProperty("totalPages")]
+            public int TotalPages { get; set; }
+
+            [JsonProperty("items")]
+            public List<FilmListV22Item> Items { get; set; }
+        }
+
+        private sealed class FilmListV22Item
+        {
+            [JsonProperty("kinopoiskId")]
+            public int KinopoiskId { get; set; }
+
+            [JsonProperty("nameRu")]
+            public string NameRu { get; set; }
+
+            [JsonProperty("nameEn")]
+            public string NameEn { get; set; }
+
+            [JsonProperty("nameOriginal")]
+            public string NameOriginal { get; set; }
+
+            [JsonProperty("type")]
+            public string Type { get; set; }
+
+            [JsonProperty("year")]
+            public int? Year { get; set; }
+
+            [JsonProperty("ratingKinopoisk")]
+            public double? RatingKinopoisk { get; set; }
+
+            [JsonProperty("posterUrl")]
+            public string PosterUrl { get; set; }
+
+            [JsonProperty("posterUrlPreview")]
+            public string PosterUrlPreview { get; set; }
         }
     }
 }

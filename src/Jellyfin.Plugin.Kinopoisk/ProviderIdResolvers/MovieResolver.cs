@@ -35,7 +35,20 @@ namespace Jellyfin.Plugin.Kinopoisk.ProviderIdResolvers
             }
 
             _logger.LogDebug($"Trying to get suitable film with name '{info.Name}'...");
-            var searchResult = await _kinopoiskApiClient.SearchByKeyword(info.Name, 1, ct ?? CancellationToken.None);
+            FilmSearchResponse searchResult;
+            try
+            {
+                searchResult = await _kinopoiskApiClient.SearchByKeyword(info.Name, 1, ct ?? CancellationToken.None);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogWarning(e, "Kinopoisk search failed for '{Name}'", info.Name);
+                return (false, 0);
+            }
             if (searchResult.SearchFilmsCountResult < 1 || searchResult?.Films.Count < 1)
             {
                 _logger.LogDebug($"Received empty search result");
