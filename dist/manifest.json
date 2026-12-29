@@ -8,6 +8,22 @@
   "imageUrl": "https://kinopoisk.userecho.com/s/attachments/28876/0/1/25f8c0315e6ccb2aa6c2642e48f2c9e9.png",
   "versions": [
     {
+      "version": "10.10.12.0",
+      "checksum": "02e4342c9c6970796d1d676b3f2b982b",
+      "changelog": "- TMDB ищется по русскому названию и сначала отдаёт постеры с языком `ru`\n- Русские обложки TMDB больше не отсекаются лимитом первых 15 картинок общего списка",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.12/jellyfin-plugin-kinopoisk_10.10.12.0-jf12.zip",
+      "timestamp": "2026-12-29T19:22:00Z"
+    },
+    {
+      "version": "10.10.12.0",
+      "checksum": "b27545310a0b066b6e89dde31b6c774f",
+      "changelog": "- TMDB ищется по русскому названию и сначала отдаёт постеры с языком `ru`\n- Русские обложки TMDB больше не отсекаются лимитом первых 15 картинок общего списка",
+      "targetAbi": "10.10.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.12/jellyfin-plugin-kinopoisk_10.10.12.0.zip",
+      "timestamp": "2026-12-29T19:22:00Z"
+    },
+    {
       "version": "10.10.11.0",
       "checksum": "2bbf4a9efd0277760cf8f27056254d6d",
       "changelog": "- Поиск по названию повторяется, если API КиноПоиска отвечает ошибкой `Status code '-1'`\n- Если `/search-by-keyword` недоступен, плагин ищет фильм через `/api/v2.2/films?keyword=`\n- Сбой поиска больше не обрывает обновление метаданных файла",
