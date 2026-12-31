@@ -31,6 +31,7 @@ namespace Jellyfin.Plugin.Kinopoisk
         public async Task<IReadOnlyList<RemoteImageInfo>> GetImages(
             BaseItem item,
             string imdbId,
+            bool includeTmdbPosters,
             CancellationToken cancellationToken)
         {
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
@@ -52,7 +53,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             }
 
             if (config.UseTmdbImages && tmdbId > 0)
-                await AddSafe(() => AddTmdbImages(result, tmdbId, isSeries, config, cancellationToken), "TMDB").ConfigureAwait(false);
+                await AddSafe(() => AddTmdbImages(result, tmdbId, isSeries, includeTmdbPosters, config, cancellationToken), "TMDB").ConfigureAwait(false);
 
             if (config.UseFanArtImages && tmdbId > 0)
                 await AddSafe(() => AddFanArtImages(result, tmdbId, tvdbId, isSeries, config, cancellationToken), "FanArt").ConfigureAwait(false);
@@ -149,7 +150,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             return null;
         }
 
-        private async Task AddTmdbImages(List<RemoteImageInfo> result, int tmdbId, bool isSeries, PluginConfiguration config, CancellationToken cancellationToken)
+        private async Task AddTmdbImages(List<RemoteImageInfo> result, int tmdbId, bool isSeries, bool includeTmdbPosters, PluginConfiguration config, CancellationToken cancellationToken)
         {
             var token = string.IsNullOrWhiteSpace(config.TmdbApiToken) ? new PluginConfiguration().TmdbApiToken : config.TmdbApiToken.Trim();
             var kind = isSeries ? "tv" : "movie";
@@ -159,26 +160,31 @@ namespace Jellyfin.Plugin.Kinopoisk
             if (doc is null)
                 return;
 
-            var posters = TmdbImageSelector.Select(doc.RootElement, "posters", 15);
-            var detailsUrl = $"https://api.themoviedb.org/3/{kind}/{tmdbId}?api_key={Uri.EscapeDataString(token)}&language=ru-RU";
-            using (var details = await GetJson(detailsUrl, cancellationToken).ConfigureAwait(false))
+            if (includeTmdbPosters)
             {
-                if (details != null
-                    && details.RootElement.TryGetProperty("poster_path", out var posterPath)
-                    && posterPath.ValueKind == JsonValueKind.String)
+                var posters = TmdbImageSelector.Select(doc.RootElement, "posters", 15)
+                    .Where(p => string.Equals(p.Language, "ru", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                var detailsUrl = $"https://api.themoviedb.org/3/{kind}/{tmdbId}?api_key={Uri.EscapeDataString(token)}&language=ru-RU";
+                using (var details = await GetJson(detailsUrl, cancellationToken).ConfigureAwait(false))
                 {
-                    var path = posterPath.GetString();
-                    var localized = posters.FirstOrDefault(p => string.Equals(p.Path, path, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(p.Language, "ru", StringComparison.OrdinalIgnoreCase));
-                    if (!string.IsNullOrWhiteSpace(localized.Path))
+                    if (details != null
+                        && details.RootElement.TryGetProperty("poster_path", out var posterPath)
+                        && posterPath.ValueKind == JsonValueKind.String)
                     {
-                        AddImage(result, ImageType.Primary, "https://image.tmdb.org/t/p/original" + localized.Path, "TMDB", "ru",
-                            localized.Width, localized.Height);
+                        var path = posterPath.GetString();
+                        var localized = posters.FirstOrDefault(p => string.Equals(p.Path, path, StringComparison.OrdinalIgnoreCase));
+                        if (!string.IsNullOrWhiteSpace(localized.Path))
+                        {
+                            AddImage(result, ImageType.Primary, "https://image.tmdb.org/t/p/original" + localized.Path, "TMDB", "ru",
+                                localized.Width, localized.Height);
+                        }
                     }
                 }
+
+                AddTmdbCandidates(result, posters, ImageType.Primary);
             }
 
-            AddTmdbCandidates(result, posters, ImageType.Primary);
             AddTmdbCandidates(result, TmdbImageSelector.Select(doc.RootElement, "backdrops", 15), ImageType.Backdrop);
         }
 

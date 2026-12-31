@@ -15,6 +15,8 @@ namespace KinopoiskUnofficialInfo.ApiClient
             new BadSpouseSexConverter(),
             new BadProductionStatusConverter(),
             new BadFilmSearchResponse_filmsTypeConverter(),
+            new BadDistributionSubTypeConverter(),
+            new BadCountryConverter(),
         };
 
         protected override IList<JsonProperty> CreateProperties(System.Type type, MemberSerialization memberSerialization)

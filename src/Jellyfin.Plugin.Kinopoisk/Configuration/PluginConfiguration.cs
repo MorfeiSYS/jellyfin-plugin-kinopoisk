@@ -17,6 +17,16 @@ namespace Jellyfin.Plugin.Kinopoisk.Configuration
         /// </summary>
         public string ProxyUrl { get; set; } = string.Empty;
 
+        public bool ProxyKinopoisk { get; set; } = true;
+
+        public bool ProxyTmdb { get; set; } = true;
+
+        public bool ProxyFanArt { get; set; } = true;
+
+        public bool ProxyITunes { get; set; } = true;
+
+        public bool ProxyMovieMania { get; set; } = true;
+
         public bool DownloadPrimaryImages { get; set; } = true;
 
         public bool DownloadBackdropImages { get; set; } = true;

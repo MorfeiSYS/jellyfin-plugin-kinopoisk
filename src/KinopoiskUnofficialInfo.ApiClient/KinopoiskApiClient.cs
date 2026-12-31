@@ -46,7 +46,10 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 }
                 catch (ApiException e)
                 {
-                    _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
+                    if (e.StatusCode == 200)
+                        _logger.LogError(e, "Kinopoisk API returned HTTP 200 on {Member}, but the response could not be parsed", memberName);
+                    else
+                        _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
                     throw;
                 }
                 catch (HttpRequestException e) when (attempt < 3)
@@ -262,8 +265,11 @@ namespace KinopoiskUnofficialInfo.ApiClient
                     return await client.DistributionsAsync(filmId, ct);
                 } catch (ApiException e)
                 {
-                    if (e.StatusCode == 404)
+                    if (e.StatusCode == 404 || e.StatusCode == 200)
+                    {
+                        _logger.LogWarning(e, "Kinopoisk distributions unavailable for film {FilmId}", filmId);
                         return new DistributionResponse();
+                    }
                     throw;
                 }
             }, cancellationToken);

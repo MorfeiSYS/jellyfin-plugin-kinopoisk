@@ -112,21 +112,33 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                 }
             }
 
-            var extra = await _extraImageSources.GetImages(item, film?.ImdbId ?? item.GetProviderId(MetadataProvider.Imdb), cancellationToken)
+            var postersOnly = images.Where(i => i.Type == ImageType.Primary);
+            var others = images.Where(i => i.Type != ImageType.Primary).ToList();
+            var filteredPosters = (await FilterEmptyImages(postersOnly, cancellationToken)).ToList();
+            var hasLocalizedKinopoiskPoster = PosterPriority.HasLocalizedKinopoiskPoster(filteredPosters);
+
+            var extra = await _extraImageSources.GetImages(
+                    item,
+                    film?.ImdbId ?? item.GetProviderId(MetadataProvider.Imdb),
+                    includeTmdbPosters: needPrimary && !hasLocalizedKinopoiskPoster,
+                    cancellationToken)
                 .ConfigureAwait(false);
             foreach (var image in extra)
             {
                 if (!KinopoiskImageSelection.IsEnabled(image.Type))
                     continue;
-                if (images.Any(i => i.Type == image.Type && string.Equals(i.Url, image.Url, StringComparison.OrdinalIgnoreCase)))
+                if (filteredPosters.Concat(others).Any(i => i.Type == image.Type && string.Equals(i.Url, image.Url, StringComparison.OrdinalIgnoreCase)))
                     continue;
-                images.Add(image);
+                if (image.Type == ImageType.Primary)
+                    filteredPosters.Add(image);
+                else
+                    others.Add(image);
             }
 
-            var postersOnly = images.Where(i => i.Type == ImageType.Primary);
-            var others = images.Where(i => i.Type != ImageType.Primary);
-            var filteredPosters = await FilterEmptyImages(postersOnly, cancellationToken);
-            var result = filteredPosters.Concat(others).ToList();
+            var extraPosters = filteredPosters.Where(i => !string.Equals(i.ProviderName, Constants.ProviderName, StringComparison.OrdinalIgnoreCase));
+            var checkedExtraPosters = await FilterEmptyImages(extraPosters, cancellationToken);
+            var kinopoiskPosters = filteredPosters.Where(i => string.Equals(i.ProviderName, Constants.ProviderName, StringComparison.OrdinalIgnoreCase));
+            var result = PosterPriority.Order(kinopoiskPosters.Concat(checkedExtraPosters).Concat(others)).ToList();
             await FillImageDimensions(result, cancellationToken);
             return result;
         }

@@ -34,5 +34,26 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
 
             Assert.Null(handler.Proxy);
         }
+
+        [Fact]
+        public void IsProxyEnabledForHost_UsesPerResourceFlags()
+        {
+            var config = new Jellyfin.Plugin.Kinopoisk.Configuration.PluginConfiguration
+            {
+                ProxyKinopoisk = true,
+                ProxyTmdb = false,
+                ProxyFanArt = true,
+                ProxyITunes = false,
+                ProxyMovieMania = true
+            };
+
+            Assert.True(KinopoiskProxyHttp.IsProxyEnabledForHost("kinopoiskapiunofficial.tech", config));
+            Assert.True(KinopoiskProxyHttp.IsProxyEnabledForHost("st.kp.yandex.net", config));
+            Assert.False(KinopoiskProxyHttp.IsProxyEnabledForHost("api.themoviedb.org", config));
+            Assert.False(KinopoiskProxyHttp.IsProxyEnabledForHost("image.tmdb.org", config));
+            Assert.True(KinopoiskProxyHttp.IsProxyEnabledForHost("webservice.fanart.tv", config));
+            Assert.False(KinopoiskProxyHttp.IsProxyEnabledForHost("itunes.apple.com", config));
+            Assert.True(KinopoiskProxyHttp.IsProxyEnabledForHost("www.moviemania.io", config));
+        }
     }
 }

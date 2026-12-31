@@ -19,7 +19,13 @@
                     <div class="inputContainer">
                         <label class="inputeLabel inputLabelUnfocused" for="ProxyUrl">Proxy URL</label>
                         <input id="ProxyUrl" name="ProxyUrl" type="text" is="emby-input" />
-                        <div class="fieldDescription">Только HTTP(S)-прокси для запросов к API и постерам, например http://127.0.0.1:8080. Оставьте пустым, если не используется.</div>
+                        <div class="fieldDescription">Только HTTP(S)-прокси, например http://127.0.0.1:8080. Оставьте пустым, если не используется. Для каждого ресурса прокси включается отдельной галочкой.</div>
+                    </div>
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="ProxyKinopoisk" name="ProxyKinopoisk" type="checkbox" is="emby-checkbox" />
+                            <span>Прокси для КиноПоиска</span>
+                        </label>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -30,11 +36,17 @@
                     </div>
                     <div class="verticalSection">
                         <h3>Дополнительные источники изображений</h3>
-                        <div class="fieldDescription">Как в плагине Plex: если постер КиноПоиска недоступен, можно взять обложки из других каталогов. TMDB ищется по русскому названию и сначала предлагает постеры с языком ru. КиноПоиск остаётся основным источником русских постеров и описаний.</div>
+                        <div class="fieldDescription">Сначала используются локализованные постеры КиноПоиска, они же стоят первыми в списке. TMDB ищется только если на КиноПоиске локализованных постеров нет.</div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
                                 <input id="UseTmdbImages" name="UseTmdbImages" type="checkbox" is="emby-checkbox" />
                                 <span>The Movie Database (TMDB), сначала русские постеры</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="ProxyTmdb" name="ProxyTmdb" type="checkbox" is="emby-checkbox" />
+                                <span>Прокси для TMDB</span>
                             </label>
                         </div>
                         <div class="checkboxContainer">
@@ -45,8 +57,20 @@
                         </div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
+                                <input id="ProxyFanArt" name="ProxyFanArt" type="checkbox" is="emby-checkbox" />
+                                <span>Прокси для FanArt.tv</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
                                 <input id="UseITunesImages" name="UseITunesImages" type="checkbox" is="emby-checkbox" />
                                 <span>iTunes (русские обложки фильмов)</span>
+                            </label>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="ProxyITunes" name="ProxyITunes" type="checkbox" is="emby-checkbox" />
+                                <span>Прокси для iTunes</span>
                             </label>
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
@@ -55,6 +79,12 @@
                                 <span>MovieMania.io</span>
                             </label>
                             <div class="fieldDescription">Сервис часто недоступен, по умолчанию выключен.</div>
+                        </div>
+                        <div class="checkboxContainer">
+                            <label class="emby-checkbox-label">
+                                <input id="ProxyMovieMania" name="ProxyMovieMania" type="checkbox" is="emby-checkbox" />
+                                <span>Прокси для MovieMania.io</span>
+                            </label>
                         </div>
                     </div>
                     <div class="verticalSection">
@@ -106,6 +136,11 @@
                 ApiClient.getPluginConfiguration(KinopoiskPluginConfig.pluginUniqueId).then(function (config) {
                     $('#ApiToken').val(config.ApiToken).change();
                     $('#ProxyUrl').val(config.ProxyUrl || '').change();
+                    $('#ProxyKinopoisk').prop('checked', config.ProxyKinopoisk !== false).change();
+                    $('#ProxyTmdb').prop('checked', config.ProxyTmdb !== false).change();
+                    $('#ProxyFanArt').prop('checked', config.ProxyFanArt !== false).change();
+                    $('#ProxyITunes').prop('checked', config.ProxyITunes !== false).change();
+                    $('#ProxyMovieMania').prop('checked', config.ProxyMovieMania !== false).change();
                     $('#ColorizeAgeRating').prop('checked', config.ColorizeAgeRating !== false).change();
                     $('#DownloadPrimaryImages').prop('checked', config.DownloadPrimaryImages !== false).change();
                     $('#DownloadBackdropImages').prop('checked', config.DownloadBackdropImages !== false).change();
@@ -124,6 +159,11 @@
                 ApiClient.getPluginConfiguration(KinopoiskPluginConfig.pluginUniqueId).then(function (config) {
                     config.ApiToken = $('#ApiToken').val();
                     config.ProxyUrl = $('#ProxyUrl').val();
+                    config.ProxyKinopoisk = $('#ProxyKinopoisk').prop('checked');
+                    config.ProxyTmdb = $('#ProxyTmdb').prop('checked');
+                    config.ProxyFanArt = $('#ProxyFanArt').prop('checked');
+                    config.ProxyITunes = $('#ProxyITunes').prop('checked');
+                    config.ProxyMovieMania = $('#ProxyMovieMania').prop('checked');
                     config.ColorizeAgeRating = $('#ColorizeAgeRating').prop('checked');
                     config.DownloadPrimaryImages = $('#DownloadPrimaryImages').prop('checked');
                     config.DownloadBackdropImages = $('#DownloadBackdropImages').prop('checked');
