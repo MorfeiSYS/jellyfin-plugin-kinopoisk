@@ -7,11 +7,13 @@ namespace Jellyfin.Plugin.Kinopoisk
 {
     public class KinopoiskPluginHttpClientFactory : IKinopoiskHttpClientFactory
     {
+        private readonly HttpClientHandler _handler = KinopoiskProxyHttp.CreateHandler(allowAutoRedirect: false);
+        private readonly HttpClientHandler _redirectHandler = KinopoiskProxyHttp.CreateHandler(allowAutoRedirect: true);
+
         public HttpClient CreateKinopoiskApiClient(bool allowAutoRedirect = false)
         {
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-            var handler = KinopoiskProxyHttp.CreateHandler(allowAutoRedirect);
-            var client = new HttpClient(handler, disposeHandler: true)
+            var client = new HttpClient(allowAutoRedirect ? _redirectHandler : _handler, disposeHandler: false)
             {
                 Timeout = TimeSpan.FromSeconds(30)
             };

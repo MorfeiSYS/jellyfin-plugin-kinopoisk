@@ -44,12 +44,11 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
         {
             using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
-            using var limiter = new SemaphoreSlim(6);
             var res = await Task.WhenAll(images.Select(async i => {
                 if (i is null)
                     return null;
 
-                await limiter.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await RemoteRequestGate.ImageProbes.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
                     var sanitizedUrl = await sanitizer.SanitizeRemoteImageUrl(i.Url, cancellationToken);
@@ -61,7 +60,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                 }
                 finally
                 {
-                    limiter.Release();
+                    RemoteRequestGate.ImageProbes.Release();
                 }
             }));
 
@@ -75,18 +74,17 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             if (list.Length == 0)
                 return;
 
-            using var limiter = new SemaphoreSlim(6);
             using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             await Task.WhenAll(list.Select(async image =>
             {
-                await limiter.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await RemoteRequestGate.ImageProbes.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
                     await TryFillImageDimensions(httpClient, image, cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
-                    limiter.Release();
+                    RemoteRequestGate.ImageProbes.Release();
                 }
             })).ConfigureAwait(false);
         }

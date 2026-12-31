@@ -17,7 +17,8 @@ namespace Jellyfin.Plugin.Kinopoisk
         {
             var handler = new HttpClientHandler
             {
-                AllowAutoRedirect = allowAutoRedirect
+                AllowAutoRedirect = allowAutoRedirect,
+                MaxConnectionsPerServer = 8
             };
 
             if (useResourceFlags)

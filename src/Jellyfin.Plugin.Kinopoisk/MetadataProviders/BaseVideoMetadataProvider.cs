@@ -56,7 +56,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            var sanitizedPersons = await SanitizeEmptyImagePersonInfos(staff.ToPersonInfos());
+            var sanitizedPersons = await SanitizeEmptyImagePersonInfos(staff.ToPersonInfos(), cancellationToken);
             foreach (var item in sanitizedPersons)
                 result.AddPerson(item);
 
@@ -108,14 +108,22 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             }
         }
 
-        protected async Task<IEnumerable<PersonInfo>> SanitizeEmptyImagePersonInfos(IEnumerable<PersonInfo> images)
+        protected async Task<IEnumerable<PersonInfo>> SanitizeEmptyImagePersonInfos(IEnumerable<PersonInfo> images, CancellationToken cancellationToken)
         {
             using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
             var res = await Task.WhenAll(images.Select(async p => {
-                var sanitized = await sanitizer.SanitizeRemoteImageUrl(p.ImageUrl);
-                p.ImageUrl = sanitized ?? (RemoteUrlGuard.IsAllowedImageUrl(p.ImageUrl) ? p.ImageUrl : null);
-                return p;
+                await RemoteRequestGate.ImageProbes.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    var sanitized = await sanitizer.SanitizeRemoteImageUrl(p.ImageUrl, cancellationToken);
+                    p.ImageUrl = sanitized ?? (RemoteUrlGuard.IsAllowedImageUrl(p.ImageUrl) ? p.ImageUrl : null);
+                    return p;
+                }
+                finally
+                {
+                    RemoteRequestGate.ImageProbes.Release();
+                }
             }));
 
             return res.Where(i => i != null).ToArray();

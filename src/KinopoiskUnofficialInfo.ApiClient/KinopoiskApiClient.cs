@@ -32,10 +32,10 @@ namespace KinopoiskUnofficialInfo.ApiClient
             {
                 try
                 {
-                    _logger.LogDebug("{Member} request starting, attempt {Attempt}...", memberName, attempt);
                     await ApiGate.WaitAsync(token).ConfigureAwait(false);
                     try
                     {
+                        _logger.LogDebug("{Member} request starting, attempt {Attempt}...", memberName, attempt);
                         using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
                         var apiClient = new Client(httpClient);
                         var res = await method.Invoke(apiClient, token);
@@ -64,7 +64,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 catch (Exception e) when (attempt < 3 && IsRetryableNetworkError(e, token))
                 {
                     last = e;
-                    _logger.LogWarning(e, "Kinopoisk API request failed on {Member}, retry {Attempt}/3", memberName, attempt);
+                    LogRetry(e, "Kinopoisk API request failed on {Member}, retry {Attempt}/3", memberName, attempt);
                     await Task.Delay(500 * (1 << (attempt - 1)), token).ConfigureAwait(false);
                 }
             }
@@ -93,6 +93,21 @@ namespace KinopoiskUnofficialInfo.ApiClient
             return e is HttpRequestException
                 || e is TimeoutException
                 || e is OperationCanceledException;
+        }
+
+        private void LogRetry(Exception e, string message, params object[] args)
+        {
+            if (e is TimeoutException || e is OperationCanceledException)
+            {
+                var values = new object[(args?.Length ?? 0) + 1];
+                if (args != null && args.Length > 0)
+                    Array.Copy(args, values, args.Length);
+                values[values.Length - 1] = e.Message;
+                _logger.LogWarning(message + ": {Reason}", values);
+                return;
+            }
+
+            _logger.LogWarning(e, message, args);
         }
 
         public Task<Film> GetSingleFilm(int filmId, CancellationToken? cancellationToken = null)
@@ -246,7 +261,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 catch (Exception e) when (attempt < 3 && IsRetryableNetworkError(e, ct))
                 {
                     last = e;
-                    _logger.LogWarning(e, "Kinopoisk API GET failed, retry {Attempt}/3", attempt);
+                    LogRetry(e, "Kinopoisk API GET failed, retry {Attempt}/3", attempt);
                     await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
                 }
             }
@@ -327,12 +342,12 @@ namespace KinopoiskUnofficialInfo.ApiClient
             {
                 try
                 {
-                    _logger.LogDebug("GetImages request starting, attempt {Attempt}...", attempt);
                     await ApiGate.WaitAsync(ct).ConfigureAwait(false);
                     int status;
                     string body;
                     try
                     {
+                        _logger.LogDebug("GetImages request starting, attempt {Attempt}...", attempt);
                         using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
                         var url = $"https://kinopoiskapiunofficial.tech/api/v2.2/films/{filmId}/images?type={Uri.EscapeDataString(imageType ?? "STILL")}&page={page}";
                         using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
@@ -370,7 +385,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 catch (Exception e) when (attempt < 3 && (IsRetryableNetworkError(e, ct) || e is not OperationCanceledException))
                 {
                     last = e;
-                    _logger.LogWarning(e, "GetImages request failed for film {FilmId} type {ImageType}, retry {Attempt}/3", filmId, imageType, attempt);
+                    LogRetry(e, "GetImages request failed for film {FilmId} type {ImageType}, retry {Attempt}/3", filmId, imageType, attempt);
                     await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
                 }
                 catch (Exception e)
