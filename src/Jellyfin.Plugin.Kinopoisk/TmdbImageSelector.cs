@@ -23,12 +23,13 @@ namespace Jellyfin.Plugin.Kinopoisk
             public int? Height { get; }
         }
 
-        public static IReadOnlyList<Candidate> Select(JsonElement root, string property, int maxOtherLanguages)
+        public static IReadOnlyList<Candidate> Select(JsonElement root, string property, int maxOtherLanguages, string preferredLanguage = "ru")
         {
             if (!root.TryGetProperty(property, out var array) || array.ValueKind != JsonValueKind.Array)
                 return Array.Empty<Candidate>();
 
-            var russian = new List<Candidate>();
+            preferredLanguage = PosterLanguage.Normalize(preferredLanguage);
+            var preferred = new List<Candidate>();
             var textless = new List<Candidate>();
             var other = new List<Candidate>();
 
@@ -49,15 +50,15 @@ namespace Jellyfin.Plugin.Kinopoisk
                     image.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.Number ? w.GetInt32() : null,
                     image.TryGetProperty("height", out var h) && h.ValueKind == JsonValueKind.Number ? h.GetInt32() : null);
 
-                if (string.Equals(lang, "ru", StringComparison.OrdinalIgnoreCase))
-                    russian.Add(candidate);
+                if (string.Equals(PosterLanguage.NormalizeOrNull(lang), preferredLanguage, StringComparison.OrdinalIgnoreCase))
+                    preferred.Add(candidate);
                 else if (string.IsNullOrWhiteSpace(lang))
                     textless.Add(candidate);
                 else
                     other.Add(candidate);
             }
 
-            return russian
+            return preferred
                 .Concat(textless.Take(maxOtherLanguages))
                 .Concat(other.Take(maxOtherLanguages))
                 .ToList();

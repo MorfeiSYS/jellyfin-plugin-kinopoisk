@@ -36,11 +36,11 @@
                     </div>
                     <div class="verticalSection">
                         <h3>Дополнительные источники изображений</h3>
-                        <div class="fieldDescription">Сначала используются локализованные постеры КиноПоиска, они же стоят первыми в списке. TMDB ищется только если на КиноПоиске локализованных постеров нет.</div>
+                        <div class="fieldDescription">Сначала используются постеры КиноПоиска на языке метаданных Jellyfin. Если таких постеров нет, первыми загружаются локализованные постеры TMDB.</div>
                         <div class="checkboxContainer">
                             <label class="emby-checkbox-label">
                                 <input id="UseTmdbImages" name="UseTmdbImages" type="checkbox" is="emby-checkbox" />
-                                <span>The Movie Database (TMDB), сначала русские постеры</span>
+                                <span>The Movie Database (TMDB), постеры на языке метаданных</span>
                             </label>
                         </div>
                         <div class="checkboxContainer">

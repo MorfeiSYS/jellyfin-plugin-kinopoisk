@@ -32,6 +32,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             BaseItem item,
             string imdbId,
             bool includeTmdbPosters,
+            string preferredLanguage,
             CancellationToken cancellationToken)
         {
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
@@ -39,12 +40,13 @@ namespace Jellyfin.Plugin.Kinopoisk
             var isSeries = item is Series;
             var tmdbId = 0;
             string tvdbId = null;
+            preferredLanguage = PosterLanguage.Normalize(preferredLanguage);
 
             if (config.UseTmdbImages || config.UseFanArtImages || config.UseMovieManiaImages)
             {
                 try
                 {
-                    (tmdbId, tvdbId) = await ResolveTmdb(item, imdbId, isSeries, config, cancellationToken).ConfigureAwait(false);
+                    (tmdbId, tvdbId) = await ResolveTmdb(item, imdbId, isSeries, preferredLanguage, config, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -53,7 +55,7 @@ namespace Jellyfin.Plugin.Kinopoisk
             }
 
             if (config.UseTmdbImages && tmdbId > 0)
-                await AddSafe(() => AddTmdbImages(result, tmdbId, isSeries, includeTmdbPosters, config, cancellationToken), "TMDB").ConfigureAwait(false);
+                await AddSafe(() => AddTmdbImages(result, tmdbId, isSeries, includeTmdbPosters, preferredLanguage, config, cancellationToken), "TMDB").ConfigureAwait(false);
 
             if (config.UseFanArtImages && tmdbId > 0)
                 await AddSafe(() => AddFanArtImages(result, tmdbId, tvdbId, isSeries, config, cancellationToken), "FanArt").ConfigureAwait(false);
@@ -83,13 +85,15 @@ namespace Jellyfin.Plugin.Kinopoisk
             BaseItem item,
             string imdbId,
             bool isSeries,
+            string preferredLanguage,
             PluginConfiguration config,
             CancellationToken cancellationToken)
         {
             var token = string.IsNullOrWhiteSpace(config.TmdbApiToken) ? new PluginConfiguration().TmdbApiToken : config.TmdbApiToken.Trim();
+            var tmdbLocale = PosterLanguage.ToTmdbLocale(preferredLanguage);
             if (!string.IsNullOrWhiteSpace(imdbId))
             {
-                var findUrl = $"https://api.themoviedb.org/3/find/{Uri.EscapeDataString(imdbId)}?api_key={Uri.EscapeDataString(token)}&external_source=imdb_id&language=ru-RU";
+                var findUrl = $"https://api.themoviedb.org/3/find/{Uri.EscapeDataString(imdbId)}?api_key={Uri.EscapeDataString(token)}&external_source=imdb_id&language={Uri.EscapeDataString(tmdbLocale)}";
                 using var findDoc = await GetJson(findUrl, cancellationToken).ConfigureAwait(false);
                 var resultsName = isSeries ? "tv_results" : "movie_results";
                 if (findDoc != null && findDoc.RootElement.TryGetProperty(resultsName, out var results) && results.GetArrayLength() > 0)
@@ -103,9 +107,9 @@ namespace Jellyfin.Plugin.Kinopoisk
             var year = item?.ProductionYear;
             foreach (var query in SearchQueries(item))
             {
-                var id = await SearchTmdbId(query, year, isSeries, token, cancellationToken).ConfigureAwait(false);
+                var id = await SearchTmdbId(query, year, isSeries, token, tmdbLocale, cancellationToken).ConfigureAwait(false);
                 if (id <= 0 && year.HasValue)
-                    id = await SearchTmdbId(query, null, isSeries, token, cancellationToken).ConfigureAwait(false);
+                    id = await SearchTmdbId(query, null, isSeries, token, tmdbLocale, cancellationToken).ConfigureAwait(false);
                 if (id > 0)
                 {
                     var tvdb = isSeries ? await GetTvdbId(id, token, cancellationToken).ConfigureAwait(false) : null;
@@ -127,10 +131,10 @@ namespace Jellyfin.Plugin.Kinopoisk
             }
         }
 
-        private async Task<int> SearchTmdbId(string query, int? year, bool isSeries, string token, CancellationToken cancellationToken)
+        private async Task<int> SearchTmdbId(string query, int? year, bool isSeries, string token, string tmdbLocale, CancellationToken cancellationToken)
         {
             var searchPath = isSeries ? "tv" : "movie";
-            var searchUrl = $"https://api.themoviedb.org/3/search/{searchPath}?api_key={Uri.EscapeDataString(token)}&language=ru-RU&query={Uri.EscapeDataString(query)}";
+            var searchUrl = $"https://api.themoviedb.org/3/search/{searchPath}?api_key={Uri.EscapeDataString(token)}&language={Uri.EscapeDataString(tmdbLocale)}&query={Uri.EscapeDataString(query)}";
             if (year.HasValue)
                 searchUrl += isSeries ? $"&first_air_date_year={year.Value}" : $"&year={year.Value}";
 
@@ -150,22 +154,24 @@ namespace Jellyfin.Plugin.Kinopoisk
             return null;
         }
 
-        private async Task AddTmdbImages(List<RemoteImageInfo> result, int tmdbId, bool isSeries, bool includeTmdbPosters, PluginConfiguration config, CancellationToken cancellationToken)
+        private async Task AddTmdbImages(List<RemoteImageInfo> result, int tmdbId, bool isSeries, bool includeTmdbPosters, string preferredLanguage, PluginConfiguration config, CancellationToken cancellationToken)
         {
             var token = string.IsNullOrWhiteSpace(config.TmdbApiToken) ? new PluginConfiguration().TmdbApiToken : config.TmdbApiToken.Trim();
             var kind = isSeries ? "tv" : "movie";
+            preferredLanguage = PosterLanguage.Normalize(preferredLanguage);
+            var tmdbLocale = PosterLanguage.ToTmdbLocale(preferredLanguage);
 
-            var url = $"https://api.themoviedb.org/3/{kind}/{tmdbId}/images?api_key={Uri.EscapeDataString(token)}&include_image_language=ru,en,null";
+            var url = $"https://api.themoviedb.org/3/{kind}/{tmdbId}/images?api_key={Uri.EscapeDataString(token)}&include_image_language={Uri.EscapeDataString(preferredLanguage)},en,null";
             using var doc = await GetJson(url, cancellationToken).ConfigureAwait(false);
             if (doc is null)
                 return;
 
             if (includeTmdbPosters)
             {
-                var posters = TmdbImageSelector.Select(doc.RootElement, "posters", 15)
-                    .Where(p => string.Equals(p.Language, "ru", StringComparison.OrdinalIgnoreCase))
+                var posters = TmdbImageSelector.Select(doc.RootElement, "posters", 15, preferredLanguage)
+                    .Where(p => string.Equals(PosterLanguage.NormalizeOrNull(p.Language), preferredLanguage, StringComparison.OrdinalIgnoreCase))
                     .ToList();
-                var detailsUrl = $"https://api.themoviedb.org/3/{kind}/{tmdbId}?api_key={Uri.EscapeDataString(token)}&language=ru-RU";
+                var detailsUrl = $"https://api.themoviedb.org/3/{kind}/{tmdbId}?api_key={Uri.EscapeDataString(token)}&language={Uri.EscapeDataString(tmdbLocale)}";
                 using (var details = await GetJson(detailsUrl, cancellationToken).ConfigureAwait(false))
                 {
                     if (details != null
@@ -176,7 +182,7 @@ namespace Jellyfin.Plugin.Kinopoisk
                         var localized = posters.FirstOrDefault(p => string.Equals(p.Path, path, StringComparison.OrdinalIgnoreCase));
                         if (!string.IsNullOrWhiteSpace(localized.Path))
                         {
-                            AddImage(result, ImageType.Primary, "https://image.tmdb.org/t/p/original" + localized.Path, "TMDB", "ru",
+                            AddImage(result, ImageType.Primary, "https://image.tmdb.org/t/p/original" + localized.Path, "TMDB", preferredLanguage,
                                 localized.Width, localized.Height);
                         }
                     }
@@ -185,7 +191,7 @@ namespace Jellyfin.Plugin.Kinopoisk
                 AddTmdbCandidates(result, posters, ImageType.Primary);
             }
 
-            AddTmdbCandidates(result, TmdbImageSelector.Select(doc.RootElement, "backdrops", 15), ImageType.Backdrop);
+            AddTmdbCandidates(result, TmdbImageSelector.Select(doc.RootElement, "backdrops", 15, preferredLanguage), ImageType.Backdrop);
         }
 
         private static void AddTmdbCandidates(List<RemoteImageInfo> result, IReadOnlyList<TmdbImageSelector.Candidate> images, ImageType type)

@@ -92,7 +92,9 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                     : null;
             }
 
-            var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt)
+            var preferredLanguage = PosterLanguage.FromItem(item);
+            var kinopoiskPosterLanguage = PosterLanguage.KinopoiskPosterLanguage(film, preferredLanguage);
+            var images = film.ToRemoteImageInfos(frames, posters, stills, wallpapers, covers, fanArt, kinopoiskPosterLanguage)
                 .Where(i => KinopoiskImageSelection.IsEnabled(i.Type))
                 .ToList();
 
@@ -106,7 +108,7 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                     {
                         Type = ImageType.Primary,
                         Url = fallbackUrl,
-                        Language = Constants.ProviderMetadataLanguage,
+                        Language = kinopoiskPosterLanguage,
                         ProviderName = Constants.ProviderName
                     });
                 }
@@ -115,12 +117,13 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             var postersOnly = images.Where(i => i.Type == ImageType.Primary);
             var others = images.Where(i => i.Type != ImageType.Primary).ToList();
             var filteredPosters = (await FilterEmptyImages(postersOnly, cancellationToken)).ToList();
-            var hasLocalizedKinopoiskPoster = PosterPriority.HasLocalizedKinopoiskPoster(filteredPosters);
+            var hasLocalizedKinopoiskPoster = PosterPriority.HasLocalizedKinopoiskPoster(filteredPosters, preferredLanguage);
 
             var extra = await _extraImageSources.GetImages(
                     item,
                     film?.ImdbId ?? item.GetProviderId(MetadataProvider.Imdb),
                     includeTmdbPosters: needPrimary && !hasLocalizedKinopoiskPoster,
+                    preferredLanguage,
                     cancellationToken)
                 .ConfigureAwait(false);
             foreach (var image in extra)
@@ -138,7 +141,10 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             var extraPosters = filteredPosters.Where(i => !string.Equals(i.ProviderName, Constants.ProviderName, StringComparison.OrdinalIgnoreCase));
             var checkedExtraPosters = await FilterEmptyImages(extraPosters, cancellationToken);
             var kinopoiskPosters = filteredPosters.Where(i => string.Equals(i.ProviderName, Constants.ProviderName, StringComparison.OrdinalIgnoreCase));
-            var result = PosterPriority.Order(kinopoiskPosters.Concat(checkedExtraPosters).Concat(others)).ToList();
+            var result = PosterPriority.Order(
+                kinopoiskPosters.Concat(checkedExtraPosters).Concat(others),
+                preferredLanguage,
+                hasLocalizedKinopoiskPoster).ToList();
             await FillImageDimensions(result, cancellationToken);
             return result;
         }

@@ -234,7 +234,8 @@ namespace Jellyfin.Plugin.Kinopoisk
             FilmImagesResponse stills,
             FilmImagesResponse wallpapers,
             FilmImagesResponse covers,
-            FilmImagesResponse fanArt = null)
+            FilmImagesResponse fanArt = null,
+            string posterLanguage = null)
         {
             var res = new List<RemoteImageInfo>();
             if (src is null && frames is null && posters is null && stills is null && wallpapers is null && covers is null && fanArt is null)
@@ -254,7 +255,7 @@ namespace Jellyfin.Plugin.Kinopoisk
                 {
                     Type = type,
                     Url = url,
-                    Language = Constants.ProviderMetadataLanguage,
+                    Language = type == ImageType.Primary ? posterLanguage : Constants.ProviderMetadataLanguage,
                     ProviderName = Constants.ProviderName
                 });
             }
