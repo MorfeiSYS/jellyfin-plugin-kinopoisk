@@ -63,6 +63,19 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
         }
 
         [Fact]
+        public async Task SanitizeRemoteImageUrlKeepsAllowedUrlWhenProbeTimesOut()
+        {
+            using var handler = new TimeoutHandler();
+            using var httpClient = new HttpClient(handler);
+            var sanitizer = new RemoteImageUrlSanitizer(httpClient);
+
+            var result = await sanitizer.SanitizeRemoteImageUrl(
+                "https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg");
+
+            Assert.Equal("https://kinopoiskapiunofficial.tech/images/posters/kp/326.jpg", result);
+        }
+
+        [Fact]
         public async Task SanitizeRemoteImageUrlKeepsAllowedUrlWhenProbeFails()
         {
             using var handler = new StatusHandler(HttpStatusCode.NotFound);
@@ -96,6 +109,18 @@ namespace Jellyfin.Plugin.Kinopoisk.Tests
                         Content = ResponseContent,
                         RequestMessage = request
                     });
+            }
+        }
+
+        private sealed class TimeoutHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken)
+            {
+                throw new TaskCanceledException(
+                    "The request was canceled due to the configured HttpClient.Timeout of 30 seconds elapsing.",
+                    new TimeoutException());
             }
         }
 

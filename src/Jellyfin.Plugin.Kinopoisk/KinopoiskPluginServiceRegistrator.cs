@@ -22,12 +22,15 @@ namespace Jellyfin.Plugin.Kinopoisk
             serviceCollection.AddHostedService<LegacyHtmlAgeRatingCleanup>();
 
             serviceCollection.AddHttpClient(Constants.HttpClientMetadata)
+                .ConfigureHttpClient(c => c.Timeout = System.TimeSpan.FromSeconds(30))
                 .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(allowAutoRedirect: false));
 
             serviceCollection.AddHttpClient(Constants.HttpClientImageProbe)
+                .ConfigureHttpClient(c => c.Timeout = System.TimeSpan.FromSeconds(30))
                 .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(allowAutoRedirect: false));
 
             serviceCollection.AddHttpClient(Constants.HttpClientExtra)
+                .ConfigureHttpClient(c => c.Timeout = System.TimeSpan.FromSeconds(30))
                 .ConfigurePrimaryHttpMessageHandler(_ => KinopoiskProxyHttp.CreateHandler(allowAutoRedirect: false));
 
             serviceCollection.AddSingleton<ExtraImageSources>();

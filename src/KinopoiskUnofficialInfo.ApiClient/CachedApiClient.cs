@@ -88,7 +88,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
             return _cache.GetOrCreateAsync(key, async entry =>
             {
                 _logger.LogDebug($"Entry '{key}' not found in cache, requesting from server");
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
 
                 var result = await resultFactory.Invoke(_innerClient).ConfigureAwait(false);
 

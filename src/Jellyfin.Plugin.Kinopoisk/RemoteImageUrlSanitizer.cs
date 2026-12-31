@@ -38,9 +38,13 @@ namespace Jellyfin.Plugin.Kinopoisk
                     return RemoteUrlGuard.TryNormalizeImageUrl(finalUrl, out var allowedFinal) ? allowedFinal : normalized;
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException)
+            {
+                // HttpClient timeout: keep the original allowed URL.
             }
             catch
             {

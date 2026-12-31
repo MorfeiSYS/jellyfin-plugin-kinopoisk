@@ -1,3 +1,4 @@
+using System;
 using System.Net.Http;
 using Jellyfin.Plugin.Kinopoisk.Configuration;
 using KinopoiskUnofficialInfo.ApiClient;
@@ -10,7 +11,10 @@ namespace Jellyfin.Plugin.Kinopoisk
         {
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
             var handler = KinopoiskProxyHttp.CreateHandler(allowAutoRedirect);
-            var client = new HttpClient(handler, disposeHandler: true);
+            var client = new HttpClient(handler, disposeHandler: true)
+            {
+                Timeout = TimeSpan.FromSeconds(30)
+            };
 
             if (!string.IsNullOrEmpty(config.ApiToken))
             {

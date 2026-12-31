@@ -14,6 +14,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
 {
     public class KinopoiskApiClient : IKinopoiskApiClient
     {
+        private static readonly SemaphoreSlim ApiGate = new(3);
         private readonly ILogger<KinopoiskApiClient> _logger;
         private readonly IKinopoiskHttpClientFactory _httpClientFactory;
 
@@ -32,11 +33,19 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 try
                 {
                     _logger.LogDebug("{Member} request starting, attempt {Attempt}...", memberName, attempt);
-                    using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
-                    var apiClient = new Client(httpClient);
-                    var res = await method.Invoke(apiClient, token);
-                    _logger.LogDebug("{Member} request complete successfully", memberName);
-                    return res;
+                    await ApiGate.WaitAsync(token).ConfigureAwait(false);
+                    try
+                    {
+                        using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                        var apiClient = new Client(httpClient);
+                        var res = await method.Invoke(apiClient, token);
+                        _logger.LogDebug("{Member} request complete successfully", memberName);
+                        return res;
+                    }
+                    finally
+                    {
+                        ApiGate.Release();
+                    }
                 }
                 catch (ApiException e) when (IsTransient(e.StatusCode, e.Response) && attempt < 3)
                 {
@@ -52,7 +61,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                         _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
                     throw;
                 }
-                catch (HttpRequestException e) when (attempt < 3)
+                catch (Exception e) when (attempt < 3 && IsRetryableNetworkError(e, token))
                 {
                     last = e;
                     _logger.LogWarning(e, "Kinopoisk API request failed on {Member}, retry {Attempt}/3", memberName, attempt);
@@ -75,6 +84,15 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 && !string.IsNullOrEmpty(body)
                 && (body.IndexOf("three-digit positive integer", StringComparison.OrdinalIgnoreCase) >= 0
                     || body.IndexOf("Status code '-1'", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private static bool IsRetryableNetworkError(Exception e, CancellationToken token)
+        {
+            if (token.IsCancellationRequested)
+                return false;
+            return e is HttpRequestException
+                || e is TimeoutException
+                || e is OperationCanceledException;
         }
 
         public Task<Film> GetSingleFilm(int filmId, CancellationToken? cancellationToken = null)
@@ -118,7 +136,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 last = new ApiException("SearchByKeyword failed", status, body, null, null);
                 _logger.LogWarning("Kinopoisk search-by-keyword HTTP {Status} for '{Keyword}', trying /api/v2.2/films", status, keyword);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (IsRetryableNetworkError(e, ct) || e is not OperationCanceledException)
             {
                 last = e;
                 _logger.LogWarning(e, "Kinopoisk search-by-keyword failed for '{Keyword}', trying /api/v2.2/films", keyword);
@@ -130,7 +148,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 if (fallback != null)
                     return fallback;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (IsRetryableNetworkError(e, ct) || e is not OperationCanceledException)
             {
                 last = e;
                 _logger.LogError(e, "Kinopoisk fallback search failed for '{Keyword}'", keyword);
@@ -194,11 +212,23 @@ namespace KinopoiskUnofficialInfo.ApiClient
             {
                 try
                 {
-                    using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
-                    using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
-                    var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
-                    var status = (int)response.StatusCode;
-                    if (response.IsSuccessStatusCode)
+                    await ApiGate.WaitAsync(ct).ConfigureAwait(false);
+                    int status;
+                    string body;
+                    bool success;
+                    try
+                    {
+                        using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                        using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
+                        body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
+                        status = (int)response.StatusCode;
+                        success = response.IsSuccessStatusCode;
+                    }
+                    finally
+                    {
+                        ApiGate.Release();
+                    }
+                    if (success)
                         return (status, body);
 
                     lastStatus = status;
@@ -213,7 +243,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
 
                     return (status, body);
                 }
-                catch (Exception e) when (e is not OperationCanceledException && attempt < 3)
+                catch (Exception e) when (attempt < 3 && IsRetryableNetworkError(e, ct))
                 {
                     last = e;
                     _logger.LogWarning(e, "Kinopoisk API GET failed, retry {Attempt}/3", attempt);
@@ -298,24 +328,36 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 try
                 {
                     _logger.LogDebug("GetImages request starting, attempt {Attempt}...", attempt);
-                    using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
-                    var url = $"https://kinopoiskapiunofficial.tech/api/v2.2/films/{filmId}/images?type={Uri.EscapeDataString(imageType ?? "STILL")}&page={page}";
-                    using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
-                    if ((int)response.StatusCode == 404)
-                        return new FilmImagesResponse();
-
-                    var body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
-                    if (!response.IsSuccessStatusCode)
+                    await ApiGate.WaitAsync(ct).ConfigureAwait(false);
+                    int status;
+                    string body;
+                    try
                     {
-                        if (IsTransient((int)response.StatusCode, body) && attempt < 3)
+                        using var httpClient = _httpClientFactory.CreateKinopoiskApiClient();
+                        var url = $"https://kinopoiskapiunofficial.tech/api/v2.2/films/{filmId}/images?type={Uri.EscapeDataString(imageType ?? "STILL")}&page={page}";
+                        using var response = await httpClient.GetAsync(url, ct).ConfigureAwait(false);
+                        status = (int)response.StatusCode;
+                        if (status == 404)
+                            return new FilmImagesResponse();
+
+                        body = await ReadLimitedString(response.Content, 8 * 1024 * 1024, ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        ApiGate.Release();
+                    }
+
+                    if (status < 200 || status >= 300)
+                    {
+                        if (IsTransient(status, body) && attempt < 3)
                         {
-                            _logger.LogWarning("Kinopoisk API HTTP {Status} on GetImages, retry {Attempt}/3", (int)response.StatusCode, attempt);
+                            _logger.LogWarning("Kinopoisk API HTTP {Status} on GetImages, retry {Attempt}/3", status, attempt);
                             await Task.Delay(500 * (1 << (attempt - 1)), ct).ConfigureAwait(false);
                             continue;
                         }
 
-                        _logger.LogError("Received non-success result status code {Status} from Kinopoisk API", (int)response.StatusCode);
-                        throw new ApiException("GetImages failed", (int)response.StatusCode, body, null, null);
+                        _logger.LogError("Received non-success result status code {Status} from Kinopoisk API", status);
+                        throw new ApiException("GetImages failed", status, body, null, null);
                     }
 
                     _logger.LogDebug("GetImages request complete successfully");
@@ -325,7 +367,7 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 {
                     throw;
                 }
-                catch (Exception e) when (attempt < 3)
+                catch (Exception e) when (attempt < 3 && (IsRetryableNetworkError(e, ct) || e is not OperationCanceledException))
                 {
                     last = e;
                     _logger.LogWarning(e, "GetImages request failed for film {FilmId} type {ImageType}, retry {Attempt}/3", filmId, imageType, attempt);

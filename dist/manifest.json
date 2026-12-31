@@ -8,6 +8,22 @@
   "imageUrl": "https://kinopoisk.userecho.com/s/attachments/28876/0/1/25f8c0315e6ccb2aa6c2642e48f2c9e9.png",
   "versions": [
     {
+      "version": "10.10.15.0",
+      "checksum": "f71f80c66b905998d729bbf2e26e2041",
+      "changelog": "- Запросы к API КиноПоиска повторяются после таймаута, ожидание одного запроса ограничено 30 секундами\n- Проверка задников больше не обрывает список изображений, если отдельная картинка не успела ответить",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.15/jellyfin-plugin-kinopoisk_10.10.15.0-jf12.zip",
+      "timestamp": "2026-12-31T12:52:20Z"
+    },
+    {
+      "version": "10.10.15.0",
+      "checksum": "74aa4790ccc3eb4be5da59af89e23c6e",
+      "changelog": "- Запросы к API КиноПоиска повторяются после таймаута, ожидание одного запроса ограничено 30 секундами\n- Проверка задников больше не обрывает список изображений, если отдельная картинка не успела ответить",
+      "targetAbi": "10.10.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.15/jellyfin-plugin-kinopoisk_10.10.15.0.zip",
+      "timestamp": "2026-12-31T12:52:20Z"
+    },
+    {
       "version": "10.10.14.0",
       "checksum": "71d8e7603ab3eeb62799fa5c657d6700",
       "changelog": "- Постеры КиноПоиска больше не помечаются русскими, если API не отдаёт язык обложки\n- Если у КиноПоиска нет постеров под язык метаданных Jellyfin, сначала загружаются локализованные постеры TMDB",

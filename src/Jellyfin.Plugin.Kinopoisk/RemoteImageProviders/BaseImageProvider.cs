@@ -44,16 +44,25 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
         {
             using var httpClient = _httpClientFactory.CreateClient(Constants.HttpClientImageProbe);
             var sanitizer = new RemoteImageUrlSanitizer(httpClient);
+            using var limiter = new SemaphoreSlim(6);
             var res = await Task.WhenAll(images.Select(async i => {
                 if (i is null)
                     return null;
 
-                var sanitizedUrl = await sanitizer.SanitizeRemoteImageUrl(i.Url, cancellationToken);
-                if (string.IsNullOrEmpty(sanitizedUrl))
-                    return null;
+                await limiter.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    var sanitizedUrl = await sanitizer.SanitizeRemoteImageUrl(i.Url, cancellationToken);
+                    if (string.IsNullOrEmpty(sanitizedUrl))
+                        return null;
 
-                i.Url = sanitizedUrl;
-                return i;
+                    i.Url = sanitizedUrl;
+                    return i;
+                }
+                finally
+                {
+                    limiter.Release();
+                }
             }));
 
             return res.Where(i => i != null).ToArray();
@@ -115,9 +124,13 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
                     image.Height = height;
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException)
+            {
+                // Keep the image even if the dimension probe timed out.
             }
             catch
             {
