@@ -57,6 +57,8 @@ namespace KinopoiskUnofficialInfo.ApiClient
                 {
                     if (e.StatusCode == 200)
                         _logger.LogError(e, "Kinopoisk API returned HTTP 200 on {Member}, but the response could not be parsed", memberName);
+                    else if (e.StatusCode == 404)
+                        _logger.LogDebug("Kinopoisk API HTTP 404 on {Member}", memberName);
                     else
                         _logger.LogError("Received non-success result status code {StatusCode} from Kinopoisk API", e.StatusCode);
                     throw;
@@ -114,7 +116,21 @@ namespace KinopoiskUnofficialInfo.ApiClient
             => Invoke((client, ct) => client.FilmsAsync(filmId, ct), cancellationToken);
 
         public Task<ICollection<StaffResponse>> GetStaff(int filmId, CancellationToken? cancellationToken = null)
-            => Invoke((client, ct) => client.StaffAllAsync(filmId, ct), cancellationToken);
+        {
+            return Invoke(async (client, ct) => {
+                try {
+                    return await client.StaffAllAsync(filmId, ct);
+                } catch (ApiException e)
+                {
+                    if (e.StatusCode == 404)
+                    {
+                        _logger.LogDebug("Kinopoisk staff not found for film {FilmId}", filmId);
+                        return (ICollection<StaffResponse>)new List<StaffResponse>();
+                    }
+                    throw;
+                }
+            }, cancellationToken);
+        }
 
         public async Task<FilmSearchResponse> SearchByKeyword(string keyword, int page = 1, CancellationToken? cancellationToken = null)
         {

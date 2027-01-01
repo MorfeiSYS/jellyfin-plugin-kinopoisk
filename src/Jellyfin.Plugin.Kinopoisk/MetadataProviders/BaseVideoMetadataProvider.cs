@@ -52,19 +52,39 @@ namespace Jellyfin.Plugin.Kinopoisk.MetadataProviders
             if (result.Item != null)
                 result.HasMetadata = true;
 
-            var staff = await _apiClient.GetStaff(kinopoiskId, cancellationToken);
+            try
+            {
+                var staff = await _apiClient.GetStaff(kinopoiskId, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
 
-            cancellationToken.ThrowIfCancellationRequested();
+                var sanitizedPersons = await SanitizeEmptyImagePersonInfos((staff ?? System.Array.Empty<StaffResponse>()).ToPersonInfos(), cancellationToken);
+                foreach (var item in sanitizedPersons)
+                    result.AddPerson(item);
+            }
+            catch (System.OperationCanceledException)
+            {
+                throw;
+            }
+            catch (System.Exception ex)
+            {
+                _logger.LogDebug(ex, "Kinopoisk staff request failed for {Id}", kinopoiskId);
+            }
 
-            var sanitizedPersons = await SanitizeEmptyImagePersonInfos(staff.ToPersonInfos(), cancellationToken);
-            foreach (var item in sanitizedPersons)
-                result.AddPerson(item);
-
-            var trailers = await _apiClient.GetTrailers(kinopoiskId, cancellationToken);
-
-            var remoteTrailers = trailers.ToMediaUrls();
-            if (remoteTrailers is not null)
-                result.Item.RemoteTrailers = remoteTrailers;
+            try
+            {
+                var trailers = await _apiClient.GetTrailers(kinopoiskId, cancellationToken);
+                var remoteTrailers = trailers.ToMediaUrls();
+                if (remoteTrailers is not null && result.Item != null)
+                    result.Item.RemoteTrailers = remoteTrailers;
+            }
+            catch (System.OperationCanceledException)
+            {
+                throw;
+            }
+            catch (System.Exception ex)
+            {
+                _logger.LogDebug(ex, "Kinopoisk trailers request failed for {Id}", kinopoiskId);
+            }
 
             try
             {

@@ -8,6 +8,22 @@
   "imageUrl": "https://kinopoisk.userecho.com/s/attachments/28876/0/1/25f8c0315e6ccb2aa6c2642e48f2c9e9.png",
   "versions": [
     {
+      "version": "10.10.17.0",
+      "checksum": "9e24c098f264a6d4384e81f7e8a26152",
+      "changelog": "- Если API КиноПоиска не отдаёт актёров (HTTP 404), метаданные фильма или сериала всё равно сохраняются",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.17/jellyfin-plugin-kinopoisk_10.10.17.0-jf12.zip",
+      "timestamp": "2027-01-01T10:54:51Z"
+    },
+    {
+      "version": "10.10.17.0",
+      "checksum": "789493f2bf82f6d97a6357d7ccf4a516",
+      "changelog": "- Если API КиноПоиска не отдаёт актёров (HTTP 404), метаданные фильма или сериала всё равно сохраняются",
+      "targetAbi": "10.10.0",
+      "sourceUrl": "https://github.com/MorfeiSYS/jellyfin-plugin-kinopoisk/releases/download/10.10.17/jellyfin-plugin-kinopoisk_10.10.17.0.zip",
+      "timestamp": "2027-01-01T10:54:51Z"
+    },
+    {
       "version": "10.10.16.0",
       "checksum": "26826ae0e8c21eafbf15dd8cef130d82",
       "changelog": "- При сканировании библиотеки запросы к API КиноПоиска повторно используют соединения\n- Проверки картинок идут не больше чем в шесть потоков сразу, чтобы API не зависал на таймауте\n- Повтор после таймаута пишется в журнал без длинного стека",

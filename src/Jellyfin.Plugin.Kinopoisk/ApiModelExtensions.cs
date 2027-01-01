@@ -445,7 +445,7 @@ namespace Jellyfin.Plugin.Kinopoisk
 
         public static IEnumerable<PersonInfo> ToPersonInfos(this ICollection<StaffResponse> src)
         {
-            var res = src.Select(s => s.ToPersonInfo())
+            var res = (src ?? Array.Empty<StaffResponse>()).Select(s => s.ToPersonInfo())
                 .Where(s => s != null && !string.IsNullOrWhiteSpace(s.Name))
                 .ToArray();
 
